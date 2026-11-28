@@ -5,8 +5,8 @@ import "./queue.css";
 import {CommonToastProvider} from "../components/CommonToast";
 
 export const metadata: Metadata = {
-  title: "Lotus Admin - 建豐車行後台管理系統",
-  description: "建豐車行後台管理介面 - 同步即時派車、司機、乘客、訂單及行銷優惠管理",
+  title: "豐建車隊 - 後台管理系統",
+  description: "豐建車隊後台管理介面 - 同步即時派車、司機、乘客、訂單及行銷優惠管理",
 };
 
 export default function RootLayout({

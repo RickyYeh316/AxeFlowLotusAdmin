@@ -52,6 +52,7 @@
 @media (max-width: 600px) { .hint-times { grid-template-columns: 1fr; gap: 0; } }
 
 :root {
+  --admin-sidebar-width: 216px;
   /* Premium Dark Theme Color Tokens */
   --bg-base: #07080d;
   --bg-surface: rgba(15, 18, 36, 0.65);
@@ -147,7 +148,7 @@ html, body {
 
 /* Sidebar Menu */
 .admin-sidebar {
-  width: 280px;
+  width: var(--admin-sidebar-width);
   height: 100%;
   border-right: 1px solid var(--border-color);
   background: rgba(10, 11, 20, 0.85);
@@ -165,18 +166,6 @@ html, body {
   gap: 12px;
   margin-bottom: 32px;
   padding: 0 8px;
-}
-
-.logo-symbol {
-  width: 36px;
-  height: 36px;
-  background: linear-gradient(135deg, var(--color-primary), var(--color-secondary));
-  border-radius: var(--radius-sm);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #fff;
-  box-shadow: 0 0 15px rgba(99, 102, 241, 0.4);
 }
 
 .logo-text {
@@ -564,8 +553,8 @@ html, body {
 .modal-overlay {
   position: fixed;
   top: 0;
-  left: 260px;
-  width: calc(100vw - 260px);
+  left: var(--admin-sidebar-width);
+  width: calc(100vw - var(--admin-sidebar-width));
   height: 100vh;
   background: rgba(5, 6, 10, 0.85);
   backdrop-filter: blur(10px);
@@ -577,9 +566,8 @@ html, body {
   transition: left 0.3s cubic-bezier(0.4, 0, 0.2, 1), width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.sidebar-collapsed .modal-overlay {
-  left: 78px;
-  width: calc(100vw - 78px);
+.admin-shell.sidebar-collapsed {
+  --admin-sidebar-width: 78px;
 }
 
 /* Block background scroll & interactions when modals are open */
@@ -768,7 +756,33 @@ body.modal-open .workspace-tabs-bar {
   flex-direction: column;
   gap: 16px;
   pointer-events: auto;
+  overflow: hidden;
+  max-width: calc(100% - 48px);
+}
+
+.duty-map-header {
+  flex: none;
+  display: grid;
+  gap: 8px;
+}
+
+.duty-map-sort {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.duty-map-sort button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+}
+
+.duty-map-list {
+  min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .duty-map-filters {
@@ -1141,7 +1155,6 @@ body.modal-open .workspace-tabs-bar {
 }
 
 .admin-sidebar.collapsed {
-  width: 78px;
   padding: 24px 10px;
 }
 
@@ -1182,7 +1195,6 @@ body.modal-open .workspace-tabs-bar {
 
 .admin-sidebar.collapsed .sidebar-toggle-btn {
   margin-left: 0;
-  margin-top: 10px;
 }
 
 /* Workspace Tabs Bar */

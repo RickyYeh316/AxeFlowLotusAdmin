@@ -2,9 +2,9 @@
 
 import React, { useState } from 'react';
 import { auth, googleProvider, db } from '../firebase/config';
-import { signInWithPopup, signInWithRedirect } from 'firebase/auth';
-import { doc, getDoc, setDoc } from '../lib/loggedFirestore';
-import { Shield, ShieldAlert, LogIn, Code } from 'lucide-react';
+import { signInWithPopup } from 'firebase/auth';
+import { doc, getDoc } from '../lib/loggedFirestore';
+import { Shield, ShieldAlert } from 'lucide-react';
 
 interface LoginProps {
   onLoginSuccess: (user: { email: string; name: string; avatar: string; role: string }) => void;
@@ -38,9 +38,6 @@ export default function Login({ onLoginSuccess }: LoginProps) {
           role: 'admin'
         });
       } else {
-        // If admins collection is empty, we can register the first user as admin!
-        // To be safe, let's check if we want to allow this.
-        // But for standard users, we fail the login.
         await auth.signOut();
         setError(`登入失敗：您的帳號 (${user.email}) 尚未被授權為後台管理員。`);
       }
@@ -58,35 +55,6 @@ export default function Login({ onLoginSuccess }: LoginProps) {
     }
   };
 
-  // Developer Bypass Login
-  const handleDevBypass = async () => {
-    setLoading(true);
-    // Simulate database delay
-    setTimeout(async () => {
-      // Seed a default admin email into Firestore so Google Sign In works in future
-      try {
-        const devEmail = 'ricky@axeflow.com';
-        const adminDocRef = doc(db, 'admins', devEmail);
-        await setDoc(adminDocRef, {
-          email: devEmail,
-          name: 'Ricky (Dev)',
-          createdAt: new Date()
-        }, { merge: true });
-        console.log('Seeded developer admin email successfully');
-      } catch (e) {
-        console.warn('Failed to seed dev admin (Firestore rules might prevent it):', e);
-      }
-
-      onLoginSuccess({
-        email: 'ricky@axeflow.com',
-        name: 'Ricky (Dev Bypass)',
-        avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80',
-        role: 'admin'
-      });
-      setLoading(false);
-    }, 1000);
-  };
-
   return (
     <div className="login-bg">
       <div className="login-glow-1"></div>
@@ -98,10 +66,10 @@ export default function Login({ onLoginSuccess }: LoginProps) {
         </div>
 
         <h1 style={{ fontSize: '1.75rem', fontWeight: 700, marginBottom: 8 }}>
-          Lotus Admin
+          豐建車隊
         </h1>
         <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginBottom: 32 }}>
-          建豐車行後台管理系統
+          後台管理系統
         </p>
 
         {error && (
@@ -142,27 +110,6 @@ export default function Login({ onLoginSuccess }: LoginProps) {
           )}
           <span>{loading ? '正在登入...' : '使用 Google 帳號登入'}</span>
         </button>
-
-        <div style={{ marginTop: 40, borderTop: '1px solid var(--border-color)', paddingTop: 20 }}>
-          <button
-            onClick={handleDevBypass}
-            disabled={loading}
-            style={{
-              background: 'transparent',
-              border: 'none',
-              color: 'var(--text-muted)',
-              fontSize: '0.75rem',
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              textDecoration: 'underline'
-            }}
-          >
-            <Code size={12} />
-            開發者測試模式登入 (Ricky Dev)
-          </button>
-        </div>
       </div>
     </div>
   );

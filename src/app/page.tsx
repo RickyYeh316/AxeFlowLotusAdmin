@@ -5,7 +5,6 @@ import React, { useState, useEffect } from 'react';
 import { auth, db } from '../firebase/config';
 import { doc, getDoc } from 'firebase/firestore';
 import { 
-  LayoutDashboard, 
   Compass, 
   Car, 
   Users, 
@@ -24,7 +23,6 @@ import {
 // Components
 import { TabActionBar } from '../components/TabActionBar';
 import Login from '../components/Login';
-import Overview from '../components/Overview';
 import DispatchMap from '../components/DispatchMap';
 import DriverManager from '../components/DriverManager';
 import QueueAreaManager from '../components/QueueAreaManager';
@@ -45,13 +43,9 @@ interface AdminUser {
 
 export default function Home() {
   const [adminUser, setAdminUser] = useState<AdminUser | null>(null);
-  const [activeTab, setActiveTab] = useState<string>('overview');
-  const [openTabs, setOpenTabs] = useState<string[]>(['overview']);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [authLoading, setAuthLoading] = useState(true);
 
   useEffect(() => { startSystemLog(); return stopSystemLog; }, []);
-  useEffect(() => { logScreen(activeTab); }, [activeTab]);
 
   // Restore Firebase Auth state on mount
   useEffect(() => {
@@ -80,10 +74,7 @@ export default function Home() {
           setAdminUser(null);
         }
       } else {
-        // If not bypass logged in, reset admin state
-        if (!adminUser || adminUser.email !== 'ricky@axeflow.com') {
-          setAdminUser(null);
-        }
+        setAdminUser(null);
       }
       setAuthLoading(false);
     });
@@ -104,58 +95,6 @@ export default function Home() {
     setAdminUser(null);
   };
 
-  const handleNavigate = (tabId: string) => {
-    if (!openTabs.includes(tabId)) {
-      setOpenTabs([...openTabs, tabId]);
-      if (tabId === 'dispatch') setSidebarCollapsed(true);
-    }
-    setActiveTab(tabId);
-  };
-
-  const handleCloseTab = (e: React.MouseEvent, tabId: string) => {
-    e.stopPropagation();
-    if (tabId === 'overview' && openTabs.length === 1) return;
-
-    const newTabs = openTabs.filter(t => t !== tabId);
-    setOpenTabs(newTabs);
-
-    if (activeTab === tabId && newTabs.length > 0) {
-      setActiveTab(newTabs[newTabs.length - 1]);
-    }
-  };
-
-  const getTabIcon = (tabId: string) => {
-    switch (tabId) {
-      case 'overview': return <LayoutDashboard size={12} />;
-      case 'dispatch': return <Compass size={12} />;
-      case 'drivers': return <Car size={12} />;
-      case 'queueAreas': return <MapPin size={12} />;
-      case 'users': return <Users size={12} />;
-      case 'orders': return <ClipboardList size={12} />;
-      case 'marketing': return <Tag size={12} />;
-      case 'couponSettlement': return <Receipt size={12} />;
-      case 'hintArea': return <Megaphone size={12} />;
-      case 'admins': return <Shield size={12} />;
-      default: return <LayoutDashboard size={12} />;
-    }
-  };
-
-  const getTabLabel = (tabId: string) => {
-    switch (tabId) {
-      case 'overview': return '儀表板總覽';
-      case 'dispatch': return '勤務地圖';
-      case 'drivers': return '司機管理';
-      case 'queueAreas': return '排班區管理';
-      case 'users': return '乘客管理';
-      case 'orders': return '訂單管理';
-      case 'marketing': return '優惠券管理';
-      case 'couponSettlement': return '優惠券結帳';
-      case 'hintArea': return '公告 & 維護';
-      case 'admins': return '管理者管理';
-      default: return '儀表板總覽';
-    }
-  };
-
   if (authLoading) {
     return (
       <div style={{ width: '100vw', height: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#07080d', color: 'var(--text-secondary)' }}>
@@ -172,10 +111,67 @@ export default function Home() {
     return <Login onLoginSuccess={handleLoginSuccess} />;
   }
 
+  return <AdminWorkspace key={adminUser.email} adminUser={adminUser} onSignOut={handleSignOut} />;
+}
+
+function AdminWorkspace({ adminUser, onSignOut }: { adminUser: AdminUser; onSignOut: () => void }) {
+  const [activeTab, setActiveTab] = useState<string>('dispatch');
+  const [openTabs, setOpenTabs] = useState<string[]>(['dispatch']);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+
+  useEffect(() => { logScreen(activeTab); }, [activeTab]);
+
+  const handleNavigate = (tabId: string) => {
+    if (!openTabs.includes(tabId)) {
+      setOpenTabs([...openTabs, tabId]);
+    }
+    setActiveTab(tabId);
+  };
+
+  const handleCloseTab = (e: React.MouseEvent, tabId: string) => {
+    e.stopPropagation();
+    if (openTabs.length === 1) return;
+
+    const newTabs = openTabs.filter(t => t !== tabId);
+    setOpenTabs(newTabs);
+
+    if (activeTab === tabId && newTabs.length > 0) {
+      setActiveTab(newTabs[newTabs.length - 1]);
+    }
+  };
+
+  const getTabIcon = (tabId: string, size = 12) => {
+    switch (tabId) {
+      case 'dispatch': return <Compass size={size} />;
+      case 'drivers': return <Car size={size} color="var(--color-success)" />;
+      case 'queueAreas': return <MapPin size={size} />;
+      case 'users': return <Users size={size} color="var(--text-primary)" />;
+      case 'orders': return <ClipboardList size={size} color="var(--color-primary)" />;
+      case 'marketing': return <Tag size={size} color="var(--color-accent)" />;
+      case 'couponSettlement': return <Receipt size={size} />;
+      case 'hintArea': return <Megaphone size={size} />;
+      case 'admins': return <Shield size={size} />;
+      default: return null;
+    }
+  };
+
+  const getTabLabel = (tabId: string) => {
+    switch (tabId) {
+      case 'dispatch': return '勤務地圖';
+      case 'drivers': return '司機管理';
+      case 'queueAreas': return '排班區管理';
+      case 'users': return '乘客管理';
+      case 'orders': return '訂單管理';
+      case 'marketing': return '優惠券管理';
+      case 'couponSettlement': return '優惠券結帳';
+      case 'hintArea': return '公告 & 維護';
+      case 'admins': return '管理者管理';
+      default: return '';
+    }
+  };
+
   const renderTabContent = () => {
     switch (activeTab) {
-      case 'overview':
-        return <Overview onNavigate={handleNavigate} />;
       case 'queueAreas': return <QueueAreaManager />;
       case 'drivers':
         return <DriverManager />;
@@ -192,7 +188,7 @@ export default function Home() {
       case 'hintArea':
         return <><HintAreaManager /><MaintenanceManager /></>;
       default:
-        return <Overview onNavigate={handleNavigate} />;
+        return null;
     }
   };
 
@@ -201,10 +197,7 @@ export default function Home() {
       {/* 1. Sidebar Left */}
       <aside className={`admin-sidebar ${sidebarCollapsed ? 'collapsed' : ''}`}>
         <div className="sidebar-logo">
-          <div className="logo-symbol">
-            <Shield size={20} />
-          </div>
-          {!sidebarCollapsed && <span className="logo-text">Lotus Admin</span>}
+          {!sidebarCollapsed && <span className="logo-text">豐建車隊</span>}
           <button 
             onClick={() => setSidebarCollapsed(!sidebarCollapsed)} 
             className="sidebar-toggle-btn"
@@ -215,15 +208,6 @@ export default function Home() {
         </div>
 
         <nav className="sidebar-menu">
-          <button 
-            onClick={() => handleNavigate('overview')}
-            className={`menu-item ${activeTab === 'overview' ? 'active' : ''}`}
-            title="儀表板總覽"
-          >
-            <LayoutDashboard size={18} />
-            {!sidebarCollapsed && <span>儀表板總覽</span>}
-          </button>
-          
           <button 
             onClick={() => handleNavigate('dispatch')}
             className={`menu-item ${activeTab === 'dispatch' ? 'active' : ''}`}
@@ -238,7 +222,7 @@ export default function Home() {
             className={`menu-item ${activeTab === 'drivers' ? 'active' : ''}`}
             title="司機管理"
           >
-            <Car size={18} />
+            {getTabIcon('drivers', 18)}
             {!sidebarCollapsed && <span>司機管理</span>}
           </button>
           
@@ -250,7 +234,7 @@ export default function Home() {
             className={`menu-item ${activeTab === 'users' ? 'active' : ''}`}
             title="乘客管理"
           >
-            <Users size={18} />
+            {getTabIcon('users', 18)}
             {!sidebarCollapsed && <span>乘客管理</span>}
           </button>
           
@@ -259,7 +243,7 @@ export default function Home() {
             className={`menu-item ${activeTab === 'orders' ? 'active' : ''}`}
             title="訂單管理"
           >
-            <ClipboardList size={18} />
+            {getTabIcon('orders', 18)}
             {!sidebarCollapsed && <span>訂單管理</span>}
           </button>
           
@@ -268,7 +252,7 @@ export default function Home() {
             className={`menu-item ${activeTab === 'marketing' ? 'active' : ''}`}
             title="優惠券管理"
           >
-            <Tag size={18} />
+            {getTabIcon('marketing', 18)}
             {!sidebarCollapsed && <span>優惠券管理</span>}
           </button>
           
@@ -315,7 +299,7 @@ export default function Home() {
             )}
           </div>
           
-          <button onClick={handleSignOut} className="btn-signout" title="登出系統">
+          <button onClick={onSignOut} className="btn-signout" title="登出系統">
             <LogOut size={14} />
             {!sidebarCollapsed && <span>登出系統</span>}
           </button>

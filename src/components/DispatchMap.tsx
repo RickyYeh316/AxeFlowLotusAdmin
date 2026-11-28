@@ -13,7 +13,7 @@ import { dutyLabel, readDriverDuty } from '../lib/driverDuty';
 import DriverMapMarker, { type MapDriver } from './DriverMapMarker';
 import DriverMapCluster, { groupMapDrivers, projectMapPosition, type DriverMapGroup } from './DriverMapCluster';
 import DriverAvatar from './DriverAvatar';
-import { TrafficCone, Layers } from 'lucide-react';
+import { TrafficCone, Layers, ChevronUp, ChevronDown } from 'lucide-react';
 import { MockMap } from './MockMap';
 
 interface DispatchMapProps {
@@ -27,6 +27,12 @@ const dutyScopes = [
   { value: 'all', label: '全部', tone: 'all' }
 ] as const;
 type DutyScope = typeof dutyScopes[number]['value'];
+const driverSortFields = [
+  { key: 'name', label: '司機' },
+  { key: 'plateNumber', label: '車牌' }
+] as const;
+type DriverSortKey = typeof driverSortFields[number]['key'];
+
 
 function CopyableMapValue({ value, label, className = '' }: { value: string; label: string; className?: string }) {
   return (
@@ -102,6 +108,14 @@ export default function DispatchMap({ apiKey, active = true }: DispatchMapProps)
   const [selection, setSelection] = useState<{ email: string; position: google.maps.LatLngLiteral; zoomToDriver: boolean } | null>(null);
   const [scope, setScope] = useState<DutyScope>('all');
   const visibleDrivers = useMemo(() => scope === 'all' ? drivers : drivers.filter(driver => driver.connection === scope), [drivers, scope]);
+  const [sort, setSort] = useState<{ key: DriverSortKey; ascending: boolean } | null>(null);
+  const listDrivers = useMemo(() => {
+    if (!sort) return visibleDrivers;
+    const { key, ascending } = sort;
+    return [...visibleDrivers].sort((a, b) => ascending
+      ? a[key].localeCompare(b[key], 'zh-TW')
+      : b[key].localeCompare(a[key], 'zh-TW'));
+  }, [visibleDrivers, sort]);
   const selectedDriver = visibleDrivers.find(driver => driver.email === selection?.email) ?? null;
   const focusPosition = selectedDriver ? selection?.position ?? null : null;
   const counts = {
@@ -331,50 +345,67 @@ export default function DispatchMap({ apiKey, active = true }: DispatchMapProps)
 
       {/* 3. Floating Map Overlay Driver Info Panel */}
       <div className="map-overlay-panel animate-fade-in">
-        <div className="duty-map-filters" role="group" aria-label="勤務連線狀態">
-          {dutyScopes.map(({ value, label, tone }) => (
-            <button key={value} type="button" aria-pressed={scope === value}
-              className={`category-pill order-filter order-tone-${tone}${scope === value ? ' active' : ''}`}
-              onClick={() => { setScope(value); setPreviewGroup(null); }}>
-              {label} ({counts[value]})
-            </button>
-          ))}
+        <div className="duty-map-header">
+          <div className="duty-map-filters" role="group" aria-label="勤務連線狀態">
+            {dutyScopes.map(({ value, label, tone }) => (
+              <button key={value} type="button" aria-pressed={scope === value}
+                className={`category-pill order-filter order-tone-${tone}${scope === value ? ' active' : ''}`}
+                onClick={() => { setScope(value); setPreviewGroup(null); }}>
+                {label} ({counts[value]})
+              </button>
+            ))}
+          </div>
+          <div className="passenger-heading duty-map-sort" role="group" aria-label="司機列表排序">
+            {driverSortFields.map(({ key, label }, index) => (
+              <React.Fragment key={key}>
+                {index > 0 && <span aria-hidden="true">/</span>}
+                <button type="button" data-syslog={`dutyMap.sort.${key}`}
+                  aria-label={sort?.key === key ? `${label}（${sort.ascending ? '升冪' : '降冪'}）` : label}
+                  onClick={() => setSort(current => ({ key, ascending: current?.key === key ? !current.ascending : true }))}>
+                  {label}
+                  {sort?.key === key && (sort.ascending ? <ChevronUp size={14} /> : <ChevronDown size={14} />)}
+                </button>
+              </React.Fragment>
+            ))}
+          </div>
         </div>
 
-        {loading ? (
-          <div style={{ textAlign: 'center', padding: '20px 0', color: 'var(--text-secondary)' }}>載入車隊中...</div>
-        ) : visibleDrivers.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '20px 0', color: 'var(--text-muted)', fontSize: '0.8rem' }}>
-            {scope === 'all' ? '目前沒有可定位的司機' : scope === 'online' ? '目前沒有上線司機可顯示' : '目前沒有下線司機可顯示'}
-          </div>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {visibleDrivers.map((driver) => {
-              const isSelected = selectedDriver?.email === driver.email;
+        <div className="duty-map-list">
+          {loading ? (
+            <div style={{ textAlign: 'center', padding: '20px 0', color: 'var(--text-secondary)' }}>載入車隊中...</div>
+          ) : visibleDrivers.length === 0 ? (
+            <div style={{ textAlign: 'center', padding: '20px 0', color: 'var(--text-muted)', fontSize: '0.8rem' }}>
+              {scope === 'all' ? '目前沒有可定位的司機' : scope === 'online' ? '目前沒有上線司機可顯示' : '目前沒有下線司機可顯示'}
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {listDrivers.map((driver) => {
+                const isSelected = selectedDriver?.email === driver.email;
 
-              return (
-                <div key={driver.email} className={`driver-map-item ${isSelected ? 'selected' : ''}`}>
-                  <button type="button" className="driver-map-pick" aria-pressed={isSelected}
-                    aria-label={`${driver.name} · ${driver.plateNumber} · ${dutyLabel(driver)}`}
-                    onClick={() => selectDriver(driver, true)} />
-                  <DriverAvatar avatar={driver.avatar} style={{ width: 36, height: 36, borderRadius: '50%', objectFit: 'cover' }} />
-                  <span style={{ flexGrow: 1, minWidth: 0 }}>
-                    <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span style={{ fontWeight: 600, fontSize: '0.9rem' }}>{driver.name}</span>
-                      <DriverDutyBadge driver={driver} />
+                return (
+                  <div key={driver.email} className={`driver-map-item ${isSelected ? 'selected' : ''}`}>
+                    <button type="button" className="driver-map-pick" aria-pressed={isSelected}
+                      aria-label={`${driver.name} · ${driver.plateNumber} · ${dutyLabel(driver)}`}
+                      onClick={() => selectDriver(driver, true)} />
+                    <DriverAvatar avatar={driver.avatar} style={{ width: 36, height: 36, borderRadius: '50%', objectFit: 'cover' }} />
+                    <span style={{ flexGrow: 1, minWidth: 0 }}>
+                      <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span style={{ fontWeight: 600, fontSize: '0.9rem' }}>{driver.name}</span>
+                        <DriverDutyBadge driver={driver} />
+                      </span>
+                      <span className="driver-map-meta">
+                        <CopyableMapValue label="車牌" value={driver.plateNumber} />
+                        <span>{driver.currentLocation.speed ? `${Math.round(driver.currentLocation.speed * 3.6)} km/h` : '靜止'}</span>
+                      </span>
+                      <CopyableMapValue label="經緯度" className="driver-map-coordinates"
+                        value={`${driver.currentLocation.lat.toFixed(6)}, ${driver.currentLocation.lng.toFixed(6)}`} />
                     </span>
-                    <span className="driver-map-meta">
-                      <CopyableMapValue label="車牌" value={driver.plateNumber} />
-                      <span>{driver.currentLocation.speed ? `${Math.round(driver.currentLocation.speed * 3.6)} km/h` : '靜止'}</span>
-                    </span>
-                    <CopyableMapValue label="經緯度" className="driver-map-coordinates"
-                      value={`${driver.currentLocation.lat.toFixed(6)}, ${driver.currentLocation.lng.toFixed(6)}`} />
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
 
       </div>
     </div>

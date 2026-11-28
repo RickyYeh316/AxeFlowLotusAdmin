@@ -14,33 +14,43 @@ const listeners = new Set();
 export const db = {};
 export const auth = { currentUser: { uid: 'test-admin', getIdToken: async () => 'fixture-token' } };
 auth.onAuthStateChanged = callback => {
-  const timer = setTimeout(() => callback({...auth.currentUser, email:'fixture@example.test',photoURL:'/fixture-avatar.svg'}), 20);
-  return () => clearTimeout(timer);
+  const emit = user => callback(user && {...user, email:user.email || 'fixture@example.test',photoURL:'/fixture-avatar.svg'});
+  listeners.add(emit);
+  const timer = setTimeout(() => emit(auth.currentUser), 20);
+  return () => { clearTimeout(timer); listeners.delete(emit); };
 };
+auth.signOut = async () => window.changeUser(null);
+export const googleProvider = {};
+export async function signInWithPopup() {
+  window.changeUser('popup-user', window.popupEmail);
+  return {user: auth.currentUser};
+}
 export function onAuthStateChanged(_auth, callback) { listeners.add(callback); queueMicrotask(() => callback(auth.currentUser)); return () => listeners.delete(callback); }
-window.changeUser = uid => { auth.currentUser = uid ? { uid, getIdToken: async () => 'fixture-token' } : null; listeners.forEach(fn => fn(auth.currentUser)); };
+window.changeUser = (uid, email = 'fixture@example.test') => { auth.currentUser = uid ? { uid, email, getIdToken: async () => 'fixture-token' } : null; listeners.forEach(fn => fn(auth.currentUser)); };
 `);
 const unusedScreen = write('unused-screen.js', 'export default function Screen(){return null}');
-const shellAliases = Object.fromEntries(['Overview','DispatchMap','QueueAreaManager','HintAreaManager','MaintenanceManager','AdminManager','Login']
+const shellAliases = Object.fromEntries(['QueueAreaManager','HintAreaManager','MaintenanceManager','AdminManager']
   .map(name => ['../components/' + name, unusedScreen]));
 const loader = write('loader.cjs', `const ts=require(${JSON.stringify(require.resolve('typescript'))});module.exports=function(source){return ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true},fileName:this.resourcePath}).outputText}`);
-const entry = write('entry.js', `import {startSystemLog,logScreen} from ${JSON.stringify(path.join(root,'src/lib/systemLogs/client.ts'))}; import React from 'react'; import {createRoot} from 'react-dom/client'; import Manager from ${JSON.stringify(path.join(root,'src/components/UserManager.tsx'))}; import Orders from ${JSON.stringify(path.join(root,'src/components/OrderManager.tsx'))}; import Drivers from ${JSON.stringify(path.join(root,'src/components/DriverManager.tsx'))}; import Workspace from ${JSON.stringify(path.join(root,'src/app/page.tsx'))}; const view=createRoot(document.getElementById('root')); window.showWorkspace=()=>view.render(React.createElement(Workspace)); const createLog=window.LotusSystemLog.create; window.LotusSystemLog.create=o=>createLog({...o,intervalMs:20,uploadIntervalMs:0,minUploadMs:0,priorityDelayMs:0});startSystemLog();window.showView=which=>{logScreen(which);view.render(React.createElement(which==='orders'?Orders:which==='drivers'?Drivers:Manager))}; window.showView('users');`);
+const entry = write('entry.js', `import {startSystemLog,logScreen} from ${JSON.stringify(path.join(root,'src/lib/systemLogs/client.ts'))}; import React from 'react'; import {createRoot} from 'react-dom/client'; import Manager from ${JSON.stringify(path.join(root,'src/components/UserManager.tsx'))}; import Orders from ${JSON.stringify(path.join(root,'src/components/OrderManager.tsx'))}; import Drivers from ${JSON.stringify(path.join(root,'src/components/DriverManager.tsx'))}; import DispatchMap from ${JSON.stringify(path.join(root,'src/components/DispatchMap.tsx'))}; import Workspace from ${JSON.stringify(path.join(root,'src/app/page.tsx'))}; const view=createRoot(document.getElementById('root')); window.showDutyMap=()=>view.render(React.createElement(DispatchMap,{apiKey:''})); window.showWorkspace=()=>view.render(React.createElement(Workspace)); const createLog=window.LotusSystemLog.create; window.LotusSystemLog.create=o=>createLog({...o,intervalMs:20,uploadIntervalMs:0,minUploadMs:0,priorityDelayMs:0});startSystemLog();window.showView=which=>{logScreen(which);view.render(React.createElement(which==='orders'?Orders:which==='drivers'?Drivers:Manager))}; window.showView('users');`);
 const store = write('firestore.js', `
 export const collection=(_db,name)=>({name});
 window.orderListeners=new Map();window.orderReadFailures=new Set();
 const orderSnapshot=id=>{const data=window.fixture.orders.find(d=>d.id===id)?.data;return {id,exists:()=>!!data,data:()=>data,metadata:{fromCache:false}}};
 window.emitOrder=id=>{for(const listener of window.orderListeners.get(id)||[])listener.emit()};
 window.captureOrder=id=>{const snap=orderSnapshot(id),callbacks=[...(window.orderListeners.get(id)||[])].map(l=>l.callback);return ()=>callbacks.forEach(fn=>fn(snap))};
-export const onSnapshot=(ref,callback,error)=>{
+export const onSnapshot=(ref,...args)=>{
+ const [callback,error]=typeof args[0]==='function'?args:args.slice(1);
  let active=true;
  if(ref.path?.startsWith('orders/')){
   const listener={callback,emit:()=>{if(active){if(window.orderReadFailures.has(ref.id))error({code:'permission-denied'});else callback(orderSnapshot(ref.id))}}};
   const listeners=window.orderListeners.get(ref.id)||new Set();listeners.add(listener);window.orderListeners.set(ref.id,listeners);queueMicrotask(listener.emit);
   return()=>{active=false;listeners.delete(listener);if(!listeners.size)window.orderListeners.delete(ref.id)};
  }
- const emit=()=>{if(active)callback({forEach:fn=>(window.fixture[ref.name]||[]).forEach(d=>fn({id:d.id,data:()=>d.data}))})};if(ref.name==='orders')window.reemitOrders=emit;if(ref.name==='users')window.reemitUsers=emit;if(ref.name==='drivers')window.reemitDrivers=emit;queueMicrotask(emit);return()=>{active=false}
+ const emit=()=>{if(active)callback({metadata:{fromCache:false},forEach:fn=>(window.fixture[ref.name]||[]).forEach(d=>fn({id:d.id,data:()=>d.data}))})};if(ref.name==='orders')window.reemitOrders=emit;if(ref.name==='users')window.reemitUsers=emit;if(ref.name==='drivers')window.reemitDrivers=emit;queueMicrotask(emit);return()=>{active=false}
 };
 export const getDoc=async ref=>{
+ if(ref.path==='admins/guest@example.test')return {exists:()=>false};
  if(ref.path==='admins/fixture@example.test')return {exists:()=>true,data:()=>({name:'測試管理員'})};
  throw Error('Unexpected document read: '+ref.path);
 };
@@ -853,6 +863,37 @@ window.fixture={users:numbers.map((number,i)=>({id:'MEMBER-private-'+i,data:{pas
     console.log('PASS: 車號與司機獨立升降排序，司機頭像、帳號／車牌／司機排序與車款顯示。');
     assert.deepEqual(errors,[]);
     console.log('PASS: 訂單v2精簡標籤、時間下方特性、地圖URL／新分頁設定、無效座標隱藏與點擊sysLog；既有搜尋／排序／時區／分頁／預約回歸通過。');
+    // 勤務地圖的篩選和排序固定，只有卡片捲動。
+    await run(`fixture.drivers=Array.from({length:40},(_,i)=>({id:'driver-'+i,data:{
+      name:'司機'+String(40-i).padStart(2,'0'),carPlate:'CAR-'+String(i+1).padStart(2,'0'),
+      presenceStatus:i%2?'DISCONNECTED':'CONNECTED',tripStatus:'IDLE',
+      currentLocation:{lat:25.03+i/1000,lng:121.53+i/1000}
+    }}));showDutyMap()`);
+    await wait("document.querySelectorAll('.driver-map-item').length===40");
+    const firstPlate = "document.querySelector('.driver-map-item input').value";
+    const sortBy = key => run(`document.querySelector('[data-syslog="dutyMap.sort.${key}"]').click()`);
+    await run("document.querySelector('.driver-map-pick').click()");
+    for (const [key,plate] of [['name','CAR-40'],['name','CAR-01'],['plateNumber','CAR-01'],['plateNumber','CAR-40']]) {
+      await sortBy(key);
+      await wait(firstPlate+'==='+JSON.stringify(plate));
+      assert.equal(await run("document.querySelector('.driver-map-item.selected input').value"),'CAR-01');
+      assert.equal(await run("document.querySelector('.duty-map-marker.selected .duty-marker-label').textContent.startsWith('CAR-01')"),true);
+    }
+    await run("document.querySelector('.duty-map-filters button').click()");
+    await wait("document.querySelectorAll('.driver-map-item').length===20");
+    assert.equal(await run(firstPlate),'CAR-39');
+    const headerTop = "document.querySelector('.duty-map-header').getBoundingClientRect().top";
+    await run("Promise.all(document.querySelector('.map-overlay-panel').getAnimations().map(a=>a.finished)).then(()=>true)");
+    const beforeScroll = await run(headerTop);
+    const listPoint = await run("(()=>{const r=document.querySelector('.duty-map-list').getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}})()");
+    await send('Input.dispatchMouseEvent',{type:'mouseWheel',...listPoint,deltaX:0,deltaY:420});
+    await wait("document.querySelector('.duty-map-list').scrollTop>0");
+    assert.equal(await run(headerTop),beforeScroll);
+    assert.equal(await run("document.querySelector('.map-overlay-panel').scrollTop"),0);
+    await sortBy('name');
+    await wait(firstPlate+'==="CAR-39"');
+    assert.deepEqual(errors,[]);
+    console.log('PASS: 勤務地圖司機與車牌升降排序、選車與 marker、分類後排序及長名單獨立捲動。');
     // Exercise the actual sidebar and workspace tabs with all five list components.
     await run(`showWorkspace()`);
     const pages = [
@@ -870,6 +911,23 @@ window.fixture={users:numbers.map((number,i)=>({id:'MEMBER-private-'+i,data:{pas
     const control = (group,value) => '[data-syslog="' + group + '.' + value + '"]';
     const pressed = async (group,value) => wait('document.querySelector(' +
       JSON.stringify(control(group,value)) + ')?.getAttribute("aria-pressed")==="true"');
+    const onlyMap = "document.querySelectorAll('.workspace-tab-pill').length === 1 && document.querySelector('.workspace-tab-pill.active')?.title === '勤務地圖' && !!document.querySelector('.map-overlay-panel')";
+    await wait(onlyMap);
+    assert.equal(await run("document.querySelector('.logo-text').textContent"),'豐建車隊');
+    assert.equal(await run("document.querySelector('.sidebar-menu button').title"),'勤務地圖');
+    assert.equal(await run(`!!document.querySelector('[title="儀表板總覽"]')`),false);
+    assert.equal(await run("document.querySelector('.admin-sidebar').getBoundingClientRect().width"),216);
+    assert.equal(await run("!!document.querySelector('.tab-close-btn')"),false);
+    await clickReady('.menu-item[title="司機管理"]');
+    await clickReady('button[aria-label="關閉勤務地圖分頁"]');
+    for (const collapsed of [false, true]) {
+      if (collapsed) await clickReady('.sidebar-toggle-btn');
+      await clickReady('.menu-item[title="勤務地圖"]');
+      await wait("document.querySelector('.workspace-tab-pill.active').title==='勤務地圖'");
+      assert.equal(await run("document.querySelector('.admin-sidebar').classList.contains('collapsed')"),collapsed);
+      await clickReady('button[aria-label="關閉勤務地圖分頁"]');
+    }
+    await clickReady('.sidebar-toggle-btn');
     for (const [label,group,value,initial] of pages) {
       await clickReady('.menu-item[title="' + label + '"]');
       await pressed(group,initial);
@@ -884,10 +942,25 @@ window.fixture={users:numbers.map((number,i)=>({id:'MEMBER-private-'+i,data:{pas
         await fill('.order-subcategory','cab');
       }
     }
+    const iconStrokes = {
+      '司機管理': 'rgb(16, 185, 129)',
+      '乘客管理': 'rgb(248, 250, 252)',
+      '訂單管理': 'rgb(99, 102, 241)',
+      '優惠券管理': 'rgb(245, 158, 11)'
+    };
     for (const nav of ['.workspace-tab-pill','.menu-item']) {
       for (const [label,group,value] of pages) {
         await clickReady(nav + '[title="' + label + '"]');
         await pressed(group,value);
+        if (iconStrokes[label]) {
+          for (const container of ['.menu-item', '.workspace-tab-pill']) {
+            const selector = container + '[title="' + label + '"] > svg';
+            const style = 'getComputedStyle(document.querySelector(' + JSON.stringify(selector) + '))';
+            assert.equal(await run(style + '.stroke'), iconStrokes[label]);
+            assert.equal(await run(style + '.backgroundColor'), 'rgba(0, 0, 0, 0)');
+            assert.equal(await run(style + '.borderTopWidth'), '0px');
+          }
+        }
         if (group==='order.filter') {
           await wait(`document.querySelector('.order-subcategory').value==='COMPLETED'`);
           await pressed('order.tag','coupon');
@@ -900,6 +973,21 @@ window.fixture={users:numbers.map((number,i)=>({id:'MEMBER-private-'+i,data:{pas
       await clickReady('.menu-item[title="' + label + '"]');
       await pressed(group,initial);
     }
+    await clickReady('.btn-signout');
+    await wait("!document.querySelector('.admin-shell')");
+    await wait("!!document.querySelector('.login-card')");
+    assert.equal(await run("document.querySelector('.login-card h1').textContent.trim()"), '豐建車隊');
+    assert.equal(await run("document.querySelector('.login-card p').textContent.trim()"), '後台管理系統');
+    assert.equal(await run("document.querySelectorAll('.login-card button').length"), 1);
+    await run("window.popupEmail = 'guest@example.test'");
+    await clickReady('.btn-google-login');
+    await wait("document.querySelector('.login-card')?.textContent.includes('尚未被授權為後台管理員')");
+    assert.equal(await run("!!document.querySelector('.admin-shell')"), false);
+    await run("window.popupEmail = 'fixture@example.test'");
+    await clickReady('.btn-google-login');
+    await wait(onlyMap);
+    console.log('PASS: 登入頁品牌與 Google 單一入口，未授權帳號顯示錯誤，授權帳號進入勤務地圖。');
+    console.log('PASS: 還原登入及登出再登入只開勤務地圖，品牌、側欄寬度、手動收合及重開地圖通過。');
     console.log('PASS: 五個列表透過側欄及頁籤切換均保留分類、訂單子類及結帳司機，關閉重開恢復預設。');
     console.log('sysLog auth/stream upload fixture PASS. Screenshots: '+temp);
   } finally {ws?.close();chrome.kill('SIGTERM');await new Promise(r=>server.close(r));}
