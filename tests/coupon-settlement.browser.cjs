@@ -85,12 +85,13 @@ window.fetch=async(url,options)=>{
     assert.equal(await run(`document.querySelectorAll('th').length`),5);
     assert.equal(await run(`document.querySelector('.checkout-summary').textContent.includes('650 元')`),true);
     assert.equal(await run(`document.querySelector('[aria-pressed=true]').textContent`),'未結帳 (13)');
-    await run(`rows.forEach((r,i)=>r.driverName=i===12?'Z driver':'A driver')`);
-    await click('重新整理');await wait(`document.querySelector('tbody').textContent.includes('Z driver')`);
+    await run(`rows.forEach((r,i)=>r.driverName=i===12?'A driver':'Z driver')`);
+    await click('重新整理');await wait(`document.querySelector('tbody')?.textContent.includes('A driver')`);
     for (const [key,selector,ascendingFirst,descendingFirst] of [
       ['passengerName','.order-passenger strong','Bruce','Jessica'],
       ['passengerNumber','.order-passenger-number','000123','000135'],
-      ['driverName','.order-driver','TEA-5596A driver','XYZ-123Z driver']
+      ['carPlate','.order-plate','TEA-5596','XYZ-123'],
+      ['driverName','.order-driver','XYZ-123A driver','TEA-5596Z driver']
     ]) {
       await click('下一頁');
       await run(`document.querySelector('[data-syslog="settlement.sort.${key}"]').click()`);
@@ -106,7 +107,7 @@ window.fetch=async(url,options)=>{
     assert.equal(await run(`getComputedStyle(document.querySelector('.order-plate')).backgroundColor`),'rgb(255, 255, 255)');
     assert.equal(await run(`getComputedStyle(document.querySelector('.order-plate')).color`),'rgb(189, 36, 54)');
     await run(`rows.forEach(r=>r.driverName='同名司機')`);await click('重新整理');
-    await wait(`document.querySelector('tbody').textContent.includes('同名司機')`);
+    await wait(`document.querySelector('tbody')?.textContent.includes('同名司機')`);
     await click('使用時間');await click('使用時間');
     await click('下一頁');assert.equal(await run(`document.querySelectorAll('tbody tr').length`),3);
     await fill('[aria-label="搜尋內容"]','jess');
@@ -171,7 +172,7 @@ window.fetch=async(url,options)=>{
     assert.equal(await run(`document.querySelector('tbody')===null`),true);assert.equal(await enabled(),false);
     assert.equal(await run(`document.body.textContent.includes('結清')`),false);
     assert.deepEqual(errors,[]);
-    console.log('PASS: 分類與司機計數／未結帳五欄／身分雙行排版與三欄升降冪排序／結帳時間模糊搜尋／部分批次阻擋／完整合計／分頁／乘客與訂單搜尋唯讀／同名司機明確選定／分類資格／預覽金額變動／回應遺失重載後原操作回放／409拒絕／台灣時間／登出晚回覆隔離／390px確認視窗。');
+    console.log('PASS: 分類與司機計數／未結帳五欄／身分雙行排版與四欄升降冪排序／結帳時間模糊搜尋／部分批次阻擋／完整合計／分頁／乘客與訂單搜尋唯讀／同名司機明確選定／分類資格／預覽金額變動／回應遺失重載後原操作回放／409拒絕／台灣時間／登出晚回覆隔離／390px確認視窗。');
     console.log('Screenshots: '+temp);
   } finally {ws?.close();chrome.kill('SIGTERM');await new Promise(r=>server.close(r));}
 })().catch(e=>{console.error(e);process.exitCode=1;});

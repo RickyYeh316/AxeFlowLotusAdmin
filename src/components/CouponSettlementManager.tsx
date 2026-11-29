@@ -242,7 +242,11 @@ export default function CouponSettlementManager() {
                 <span>/</span>
                 <button data-syslog="settlement.sort.passengerNumber" onClick={() => requestSort('passengerNumber')}>編號{getSortIcon('passengerNumber')}</button>
               </div>
-              <button className="coupon-sort" data-syslog="settlement.sort.driverName" onClick={() => requestSort('driverName')}>車號司機{getSortIcon('driverName')}</button>
+              <div className="passenger-heading">
+                <button data-syslog="settlement.sort.carPlate" onClick={() => requestSort('carPlate')}>車牌{getSortIcon('carPlate')}</button>
+                <span>/</span>
+                <button data-syslog="settlement.sort.driverName" onClick={() => requestSort('driverName')}>司機{getSortIcon('driverName')}</button>
+              </div>
             </th>
             {view !== 'unsettled' && <th><button className="coupon-sort" onClick={() => requestSort('settledAt')}>結帳時間{getSortIcon('settledAt')}</button></th>}
           </tr></thead><tbody>{sorted.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage).map(row => <tr key={row.id}>
