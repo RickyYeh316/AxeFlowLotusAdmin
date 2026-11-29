@@ -13,7 +13,7 @@ runConfig:
 env:
   # The Google Maps API Key needs to be baked into the client bundle, so it must be available during BUILD
   - variable: NEXT_PUBLIC_GOOGLE_MAPS_API_KEY
-    value: "AIzaSyAlrXvSIc6xA6rK3YaVA536XJi0074ToO4"
+    value: "AIzaSyAO_-h5Mumgr_7g1qa4rTFkIHqxk5okvOU"
     availability:
       - BUILD
       - RUNTIME
