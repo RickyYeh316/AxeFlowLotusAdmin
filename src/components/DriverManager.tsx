@@ -54,7 +54,6 @@ export default function DriverManager() {
 
   // Form states
   const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
   const [carPlate, setCarPlate] = useState('');
   const [carMaker, setCarMaker] = useState('');
   const [carModel, setCarModel] = useState('');
@@ -96,7 +95,6 @@ export default function DriverManager() {
           email: doc.id,
           id: doc.id,
           name: data.name || '',
-          phone: data.phone || '',
           plateNumber: carPlate,
           carPlate,
           carColor: data.carColor || '',
@@ -153,7 +151,7 @@ export default function DriverManager() {
     const query = searchQuery.trim().toLowerCase();
     return drivers.filter(driver => {
       const matchesAccount = accountFilter === 'ALL' || accountCategory(driver.accountStatus) === accountFilter;
-      const matchesSearch = [driver.name, driver.email, driver.phone, driver.plateNumber, vehicleLabel(driver)]
+      const matchesSearch = [driver.name, driver.email, driver.plateNumber, vehicleLabel(driver)]
         .some(value => value?.toLowerCase().includes(query));
       return matchesAccount && matchesSearch;
     });
@@ -193,7 +191,6 @@ export default function DriverManager() {
   const openEditModal = (driver: DriverRow) => {
     setEditingDriver(driver);
     setName(driver.name);
-    setPhone(driver.phone || '');
     setCarPlate(driver.plateNumber || driver.carPlate || '');
     setCarMaker(driver.carMaker || '');
     setCarModel(driver.carModel || '');
@@ -205,8 +202,8 @@ export default function DriverManager() {
     setError(null);
 
     if (!editingDriver) return;
-    if (!name.trim() || !phone.trim() || !carPlate.trim()) {
-      setError('請填寫所有必要欄位！');
+    if (!name.trim() || !carPlate.trim()) {
+      setError('請填寫車牌與司機姓名。');
       return;
     }
 
@@ -215,7 +212,6 @@ export default function DriverManager() {
       const plate = carPlate.trim().toUpperCase();
       const changes: Record<string, string> = {};
       if (name.trim() !== editingDriver.name) changes.name = name.trim();
-      if (phone.trim() !== (editingDriver.phone || '')) changes.phone = phone.trim();
       if (plate !== editingDriver.carPlate) {
         changes.carPlate = plate;
         changes.plateNumber = plate;
@@ -291,7 +287,7 @@ export default function DriverManager() {
                 type="text" 
                 value={searchQuery}
                 onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(1); }}
-                placeholder="搜尋司機姓名、帳號、手機、車牌、廠牌或車款"
+                placeholder="搜尋司機姓名、帳號、車牌、廠牌或車款"
                 className="search-input"
               />
             </div>
@@ -317,7 +313,6 @@ export default function DriverManager() {
                         <button onClick={() => requestSort('name')}>司機{getSortIcon('name')}</button>
                       </div>
                     </th>
-                    <th style={{ cursor: 'pointer' }} onClick={() => requestSort('phone')}>手機 {getSortIcon('phone')}</th>
                     <th style={{ cursor: 'pointer' }} onClick={() => requestSort('carMaker')}>車款 {getSortIcon('carMaker')}</th>
                     <AccountLoginHead scope="drivers" onSort={requestSort} icon={getSortIcon} />
                     <th style={{ cursor: 'pointer' }} onClick={() => requestSort('accountStatus')}>帳號狀態 {getSortIcon('accountStatus')}</th>
@@ -342,7 +337,6 @@ export default function DriverManager() {
                       </div>
                     </div>
                   </td>
-                  <td>{driver.phone}</td>
                   <td style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
                     {vehicleLabel(driver)}
                   </td>
@@ -408,23 +402,19 @@ export default function DriverManager() {
               <div className="driver-edit-fields">
                 <label className="form-group">
                   <span className="form-label">車牌</span>
-                  <input className="form-input" name="carPlate" value={carPlate} onChange={e => setCarPlate(e.target.value)} placeholder="ABC-1234" required />
+                  <input className="form-input" name="carPlate" value={carPlate} onChange={e => setCarPlate(e.target.value)} onBlur={e => setCarPlate(e.target.value.toUpperCase())} placeholder="ABC-1234" required />
                 </label>
                 <label className="form-group">
                   <span className="form-label">司機</span>
-                  <input className="form-input" name="name" value={name} onChange={e => setName(e.target.value)} required />
-                </label>
-                <label className="form-group driver-edit-phone">
-                  <span className="form-label">手機</span>
-                  <input className="form-input" type="tel" name="phone" value={phone} onChange={e => setPhone(e.target.value)} required />
+                  <input className="form-input" name="name" value={name} onChange={e => setName(e.target.value)} placeholder="行大運" required />
                 </label>
                 <label className="form-group">
                   <span className="form-label">廠牌</span>
-                  <input className="form-input" name="carMaker" value={carMaker} onChange={e => setCarMaker(e.target.value)} />
+                  <input className="form-input" name="carMaker" value={carMaker} onChange={e => setCarMaker(e.target.value)} placeholder="TOYOTA" />
                 </label>
                 <label className="form-group">
                   <span className="form-label">車款</span>
-                  <input className="form-input" name="carModel" value={carModel} onChange={e => setCarModel(e.target.value)} />
+                  <input className="form-input" name="carModel" value={carModel} onChange={e => setCarModel(e.target.value)} placeholder="Altis" />
                 </label>
               </div>
 

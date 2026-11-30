@@ -542,7 +542,6 @@ html, body {
 /* Autofill controls may add a sibling to the input. Keep spacing on the label itself. */
 .driver-edit-fields > .form-group { gap: 0; }
 .driver-edit-fields .form-label { margin-bottom: 8px; }
-.driver-edit-phone { grid-column: 1 / -1; }
 
 #driver-account:disabled {
   color: var(--text-secondary);

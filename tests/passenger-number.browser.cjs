@@ -762,7 +762,7 @@ window.fixture={users:numbers.map((number,i)=>({id:'MEMBER-private-'+i,data:{pas
     await wait(`document.querySelectorAll('tbody tr').length===13 && document.querySelector('[aria-current="page"]').textContent==='1'`);
     await run(`fixture.drivers.splice(4);reemitDrivers()`);
     await wait(`document.querySelectorAll('tbody tr').length===4`);
-    assert.deepEqual(await run(`[...document.querySelectorAll('tbody td:nth-child(4)')].map(td=>td.textContent)`),
+    assert.deepEqual(await run(`[...document.querySelectorAll('tbody td:nth-child(3)')].map(td=>td.textContent)`),
       ['', 'TOYOTA RAV4', '', '']);
     assert.equal(await run(`document.querySelector('tbody .order-plate')?.textContent`),'ZZZ');
     assert.equal(await run(`document.querySelectorAll('tbody .order-plate').length`),3);
@@ -789,6 +789,9 @@ window.fixture={users:numbers.map((number,i)=>({id:'MEMBER-private-'+i,data:{pas
       document.querySelector('[data-syslog="drivers.reload"]').click()`);
     await wait(`document.querySelectorAll('tbody tr').length===4`);
     assert.equal(await run(`[...document.querySelectorAll('option')].some(o=>o.textContent==='全部行程狀態')`),false);
+    assert.equal(await run(`document.querySelector('table').textContent.includes('手機') || document.querySelector('table').textContent.includes('0912000000')`),false);
+    await fill('input[placeholder^="搜尋司機"]','0912000000');
+    await wait(`document.body.textContent.includes('找不到符合篩選條件的司機。')`);
     for (const query of ['toyota','rav4',' Toyota Rav4 ']) {
       await fill('input[placeholder^="搜尋司機"]',query);
       await wait(`document.querySelectorAll('tbody tr').length===1 && document.querySelector('.order-plate')?.textContent==='ZZZ'`);
@@ -802,12 +805,14 @@ window.fixture={users:numbers.map((number,i)=>({id:'MEMBER-private-'+i,data:{pas
     await run(`document.querySelector('button[data-syslog="drivers.edit"]').click()`);
     await wait(`document.querySelector('input[placeholder="ABC-1234"]')?.value==='ZZZ'`);
     assert.deepEqual(await run(`[...document.querySelectorAll('form .form-label')].map(el=>el.textContent)`),
-      ['帳號','車牌','司機','手機','廠牌','車款']);
+      ['帳號','車牌','司機','廠牌','車款']);
     assert.equal(await run(`document.querySelector('#driver-account').disabled`),true);
+    assert.deepEqual(await run(`[...document.querySelectorAll('.driver-edit-fields input')].map(i=>[i.placeholder,i.required])`),
+      [['ABC-1234',true],['行大運',true],['TOYOTA',false],['Altis',false]]);
     for (const width of [1440,390]) {
       await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:false});
       await wait(`(()=>{const boxes=[...document.querySelectorAll('.driver-edit-fields input')].map(i=>i.getBoundingClientRect());
-        return boxes[0].top===boxes[1].top && boxes[3].top===boxes[4].top && boxes[0].bottom<=boxes[2].top && boxes[2].bottom<=boxes[3].top &&
+        return boxes[0].top===boxes[1].top && boxes[2].top===boxes[3].top && boxes[0].bottom<=boxes[2].top && boxes[2].right<=boxes[3].left &&
           boxes[0].right<=boxes[1].left && boxes.every(r=>r.width>60 && r.left>=0 && r.right<=innerWidth)})()`);
       // 模擬自動填寫工具在焦點欄位旁掛載的零高度節點。
       const measureFocus = (name, accessory) => run(`(() => {
@@ -825,32 +830,38 @@ window.fixture={users:numbers.map((number,i)=>({id:'MEMBER-private-'+i,data:{pas
         return [...fields.querySelectorAll('input')].map(el => el.getBoundingClientRect().top - origin);
       })()`);
       const positions = await measureFocus('carPlate', false);
-      for (const name of ['carPlate', 'phone', 'carModel']) {
+      for (const name of ['carPlate', 'name', 'carMaker', 'carModel']) {
         const focused = await measureFocus(name, true);
         assert.deepEqual(focused, positions, width + 'px ' + name + ' focus');
       }
     }
     assert.equal(await run(`document.querySelectorAll('form select').length`),0);
     await run(`window.driverEdits=[];Object.assign(fixture.drivers[1].data,{tripStatus:'IN_QUEUE',accountStatus:'ACTIVE',name:'Updated'})`);
-    await fill('input[name="phone"]','0912111111');
+    await fill('input[name="carModel"]','');
     await run(`document.querySelector('form').requestSubmit()`);
     await wait(`!document.querySelector('form') && driverEdits.length===1`);
-    assert.deepEqual(await run(`Object.keys(driverEdits[0]).sort()`),['phone','updatedAt']);
+    assert.deepEqual(await run(`Object.keys(driverEdits[0]).sort()`),['carModel','updatedAt']);
+    assert.equal(await run(`fixture.drivers[1].data.phone`),'0912000000');
+    await run(`delete fixture.drivers[1].data.phone;reemitDrivers()`);
     await run(`document.querySelector('button[data-syslog="drivers.edit"]').click()`);
+    await run(`document.querySelector('input[name="carPlate"]').focus()`);
     await fill('input[name="carPlate"]','abc-1234');
+    await run(`document.querySelector('input[name="name"]').focus()`);
+    await wait(`document.querySelector('input[name="carPlate"]').value==='ABC-1234'`);
     await fill('input[name="name"]','新司機');
-    assert.deepEqual(await run(`[document.querySelector('[name="carMaker"]').value,document.querySelector('[name="carModel"]').value]`),['TOYOTA','RAV4']);
+    assert.deepEqual(await run(`[document.querySelector('[name="carMaker"]').value,document.querySelector('[name="carModel"]').value]`),['TOYOTA','']);
     await fill('input[name="carMaker"]','Tesla');
     await fill('input[name="carModel"]','Model Y');
     await run(`document.querySelector('form').requestSubmit()`);
     await wait(`driverEdits.length===2 && !document.querySelector('form')`);
     assert.deepEqual(await run(`[driverEdits[1].carPlate,driverEdits[1].plateNumber,driverEdits[1].name,driverEdits[1].carMaker,driverEdits[1].carModel]`),
       ['ABC-1234','ABC-1234','新司機','Tesla','Model Y']);
+    assert.equal(await run(`Object.hasOwn(fixture.drivers[1].data,'phone')`),false);
     await fill('input[placeholder^="搜尋司機"]','ABC-1234');
-    await wait(`document.querySelector('tbody td:nth-child(4)')?.textContent==='Tesla Model Y'`);
+    await wait(`document.querySelector('tbody td:nth-child(3)')?.textContent==='Tesla Model Y'`);
     assert.equal(await run(`[...document.querySelectorAll('button')].some(b=>b.textContent.includes('註冊新司機'))`),false);
     assert.equal(await run(`document.querySelector('[data-syslog="drivers.edit"]').textContent.trim()`),'編輯');
-    console.log('PASS: 司機列表編輯文字按鈕、封存雙向恢復、手機欄位焦點穩定。');
+    console.log('PASS: 司機列表編輯文字按鈕、封存雙向恢復、輸入欄位焦點穩定、車牌大寫、手機保留及缺值儲存。');
     await run(`fixture.orders=fixture.orders.slice(0,2);fixture.orders.forEach((o,i)=>Object.assign(o.data,{
       status:'ACCEPTED',carPlate:i?'AAA-1000':'ZZZ-9000',driverName:i?'Zed':'Amy'
     }));showView('orders')`);
