@@ -1,5 +1,6 @@
 'use client';
 
+import { useListSort } from '../lib/useListSort';
 import { useActionBarSelection } from './TabActionBar';
 
 import ListPagination from './ListPagination';
@@ -24,6 +25,8 @@ const today = () => new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10
 const emptyForm = (): Form => ({ type: 3, title: '', description: '', discountAmount: '', startDate: today(), endDate: '' });
 const journalKey = (uid: string) => `lotus-coupon-operation:${uid}`;
 
+const sortColumns = [['type', '類型'], ['title', '顯示名稱'], ['discountAmount', '折抵金額'], ['startDate', '有效起始日'], ['endDate', '有效到期日']] as const;
+
 export default function MarketingManager() {
   const [itemsPerPage, setItemsPerPage] = useState(10);
   const [rows, setRows] = useState<CouponRow[]>([]), [loading, setLoading] = useState(true);
@@ -31,7 +34,7 @@ export default function MarketingManager() {
   const [view, setView] = useActionBarSelection<'valid' | 'invalid' | 'all'>('category', 'valid');
   const [listQuery, setListQuery] = useState('');
   const [page, setPage] = useState(1), [now, setNow] = useState(() => Date.now());
-  const [sort, setSort] = useState<{ key: 'title' | 'type' | 'discountAmount' | 'startDate' | 'endDate'; ascending: boolean }>({ key: 'title', ascending: true });
+  const [sort, setSort] = useListSort('marketing', sortColumns.map(([key]) => key), { key: 'title', direction: 'ascending' });
   const [editing, setEditing] = useState<CouponRow | null | undefined>(undefined), [form, setForm] = useState<Form>(emptyForm);
   const [issuing, setIssuing] = useState<CouponRow | null>(null), [passengers, setPassengers] = useState<Passenger[]>([]);
   const [notifyPassenger, setNotifyPassenger] = useState(true);
@@ -146,7 +149,7 @@ export default function MarketingManager() {
   }).sort((a, b) => {
     const x = a[sort.key] ?? '', y = b[sort.key] ?? '';
     const value = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'zh-TW');
-    return sort.ascending ? value : -value;
+    return sort.direction === 'ascending' ? value : -value;
   }), [rows, view, invalidRows, listQuery, sort]);
   const pages = Math.max(1, Math.ceil(filtered.length / itemsPerPage)), currentPage = Math.min(page, pages);
   const disabled = busy || pending !== null;
@@ -179,8 +182,8 @@ export default function MarketingManager() {
       <p className="coupon-help">起始日 00:00:00 生效，到期日 23:59:59 截止。</p>
       {loading ? <p className="coupon-empty">載入優惠券中…</p> : !filtered.length ? <p className="coupon-empty">目前沒有符合條件的優惠券。</p> : <>
         <div className="admin-table-container"><table className="admin-table"><thead><tr>
-          {([['type', '類型'], ['title', '顯示名稱'], ['discountAmount', '折抵金額'], ['startDate', '有效起始日'], ['endDate', '有效到期日']] as const).map(([key, label]) =>
-            <th key={key}><button className="coupon-sort" onClick={() => setSort({ key, ascending: sort.key === key ? !sort.ascending : true })}>{label}{sort.key === key ? sort.ascending ? ' ↑' : ' ↓' : ''}</button></th>)}
+          {sortColumns.map(([key, label]) =>
+            <th key={key}><button className="coupon-sort" onClick={() => setSort({ key, direction: sort.key === key && sort.direction === 'ascending' ? 'descending' : 'ascending' })}>{label}{sort.key === key ? sort.direction === 'ascending' ? ' ↑' : ' ↓' : ''}</button></th>)}
           <th>狀態</th><th>操作</th></tr></thead><tbody>
           {filtered.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage).map(row => <tr key={row.id}>
             <td>{typeName(row.type)}</td><td className="coupon-name"><strong>{row.title}</strong>{row.description && <p className="coupon-help">{row.description}</p>}</td>

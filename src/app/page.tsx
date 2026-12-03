@@ -1,6 +1,7 @@
 'use client';
 
 import { startSystemLog, stopSystemLog, logScreen } from '../lib/systemLogs/client';
+import { clearListSorts, SortSession, sortSessionFor } from '../lib/useListSort';
 import React, { useState, useEffect } from 'react';
 import { auth, db } from '../firebase/config';
 import { doc, getDoc } from 'firebase/firestore';
@@ -49,13 +50,19 @@ export default function Home() {
 
   // Restore Firebase Auth state on mount
   useEffect(() => {
+    let previousSession: string | null = null;
+    let active = true;
     const unsubscribe = auth.onAuthStateChanged(async (firebaseUser) => {
+      const session = firebaseUser && sortSessionFor(firebaseUser);
+      if (previousSession && previousSession !== session) clearListSorts(previousSession);
+      previousSession = session;
       if (firebaseUser && firebaseUser.email) {
         try {
           // Double check Firestore admin database whitelist
           const adminDocRef = doc(db, 'admins', firebaseUser.email.toLowerCase());
           const adminSnap = await getDoc(adminDocRef);
 
+          if (!active || previousSession !== session) return;
           if (adminSnap.exists()) {
             const adminData = adminSnap.data();
             setAdminUser({
@@ -70,6 +77,7 @@ export default function Home() {
             setAdminUser(null);
           }
         } catch (e) {
+          if (!active || previousSession !== session) return;
           console.error("Error restoring admin state:", e);
           setAdminUser(null);
         }
@@ -79,8 +87,8 @@ export default function Home() {
       setAuthLoading(false);
     });
 
-    return () => unsubscribe();
-  }, [adminUser]);
+    return () => { active = false; unsubscribe(); };
+  }, []);
 
   const handleLoginSuccess = (user: AdminUser) => {
     setAdminUser(user);
@@ -111,7 +119,10 @@ export default function Home() {
     return <Login onLoginSuccess={handleLoginSuccess} />;
   }
 
-  return <AdminWorkspace key={adminUser.email} adminUser={adminUser} onSignOut={handleSignOut} />;
+  const session = auth.currentUser && sortSessionFor(auth.currentUser);
+  return <SortSession.Provider value={session}>
+    <AdminWorkspace key={session} adminUser={adminUser} onSignOut={handleSignOut} />
+  </SortSession.Provider>;
 }
 
 function AdminWorkspace({ adminUser, onSignOut }: { adminUser: AdminUser; onSignOut: () => void }) {

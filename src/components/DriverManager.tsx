@@ -2,6 +2,7 @@
 
 import { AccountLoginHead, AccountLoginCells, compareNumbers, isLoginKey, loginValue } from './AccountLoginColumns';
 import ListPagination from './ListPagination';
+import { useListSort } from '../lib/useListSort';
 import { useActionBarSelection } from './TabActionBar';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
@@ -29,6 +30,8 @@ function vehicleLabel(driver: DriverRow) {
   return [driver.carMaker, driver.carModel].filter(Boolean).join(' ');
 }
 
+const sortKeys = ['tripStatus', 'email', 'carPlate', 'name', 'carMaker', 'accountStatus', 'createdAt', 'lastLoginAt', 'loginCount'];
+
 export default function DriverManager() {
   const [drivers, setDrivers] = useState<DriverRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -38,10 +41,8 @@ export default function DriverManager() {
   const [statusBusy, setStatusBusy] = useState(false);
   const submittingStatus = useRef(false);
 
-  // Sorting State
-  const [sortConfig, setSortConfig] = useState<{ key: string; direction: 'ascending' | 'descending' } | null>({
-    key: 'name',
-    direction: 'ascending'
+  const [sortConfig, setSortConfig] = useListSort<string>('drivers', sortKeys, {
+    key: 'name', direction: 'ascending'
   });
   
   // Pagination State

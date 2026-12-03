@@ -1,5 +1,6 @@
 'use client';
 
+import { useListSort } from '../lib/useListSort';
 import { useActionBarSelection } from './TabActionBar';
 
 import ListPagination from './ListPagination';
@@ -47,6 +48,8 @@ function OrderAddress({ location, address, pickup }: { location: Order['destinat
   </div>;
 }
 
+const sortKeys = ['status', 'readableId', 'passengerName', 'passengerNumber', 'carPlate', 'driverName', 'startAddress', 'endAddress', 'updatedAt'];
+
 export default function OrderManager() {
   const [detailId, setDetailId] = useState<string | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
@@ -72,10 +75,8 @@ export default function OrderManager() {
   const [reloadKey, setReloadKey] = useState(0);
   const cancellation = useOrderCancellation(() => setReloadKey(key => key + 1));
 
-  // Sorting State
-  const [sortConfig, setSortConfig] = useState<{ key: string; direction: 'ascending' | 'descending' } | null>({
-    key: 'updatedAt',
-    direction: 'descending'
+  const [sortConfig, setSortConfig] = useListSort<string>('orders', sortKeys, {
+    key: 'updatedAt', direction: 'descending'
   });
 
   // Pagination State

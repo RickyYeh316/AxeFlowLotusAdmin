@@ -1,5 +1,9 @@
 # LotusAH — Web 管理介面
 
+## 列表排序
+
+[useListSort](src/lib/useListSort.ts) 讀寫本次登入的排序偏好。新增可排序欄位時，同步更新該列表的允許欄位，確保重新開頁可以還原。隔離 Chrome 回歸入口為 [passenger-number.browser.cjs](tests/passenger-number.browser.cjs)，涵蓋六頁排序、重新整理、重開瀏覽器與登出。
+
 ## 11/17 排班區管理
 
 已獲GO並完成第一版：導覽位於司機管理下方；一區一卡、名稱個別保存、上下箭頭整批排序、獨立啟停、候車及承接中保號名單、joinedAt領號時間、三情境移除確認。設定與移除走可信webAdmin，原請求以本人sessionStorage保存及重試；登出／晚回應隔離。QueueAreaMap沿canonical order-map area模式，藍橘polygon與AOS共同取景／theme，不畫司機點。共用資產同步同時補齊原已存在的乘客公告CSS鏡像，沒有修改乘客公告行為。

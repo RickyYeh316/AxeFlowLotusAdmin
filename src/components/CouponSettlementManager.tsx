@@ -1,5 +1,6 @@
 'use client';
 
+import { useListSort } from '../lib/useListSort';
 import { useActionBarSelection } from './TabActionBar';
 
 import ListPagination from './ListPagination';
@@ -25,6 +26,9 @@ const date = (v: number) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/T
   day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).format(v).replaceAll('-', '/');
 const journalKey = (uid: string) => `lotus-coupon-checkout:${uid}`;
 
+const defaultSort = { key: 'redeemedAt', direction: 'descending' } as const;
+const sortKeys: (keyof Row)[] = ['name', 'amount', 'redeemedAt', 'readableId', 'passengerName', 'passengerNumber', 'carPlate', 'driverName', 'settledAt'];
+
 export default function CouponSettlementManager() {
   const [itemsPerPage, setItemsPerPage] = useState(10);
   const [rows, setRows] = useState<Row[]>([]), [drivers, setDrivers] = useState<Driver[]>([]);
@@ -37,7 +41,8 @@ export default function CouponSettlementManager() {
   const [error, setError] = useState(''), [notice, setNotice] = useState('');
   const [preview, setPreview] = useState<Preview | null>(null), [pending, setPending] = useState<Pending | null>(null);
   const [journalBlocked, setJournalBlocked] = useState(false), [page, setPage] = useState(1);
-  const [sort, setSort] = useState<{ key: keyof Row; ascending: boolean }>({ key: 'redeemedAt', ascending: false });
+  const [preferredSort, setSort] = useListSort('couponSettlement', sortKeys, defaultSort);
+  const sort = view === 'unsettled' && preferredSort.key === 'settledAt' ? defaultSort : preferredSort;
   const scope = useRef(0), sequence = useRef(0), requestLock = useRef(false);
   const dialog = useRef<HTMLDivElement>(null);
 
@@ -127,7 +132,7 @@ export default function CouponSettlementManager() {
     const y = sort.key === 'passengerNumber' ? passengerNumber(b.passengerNumber) : b[sort.key];
     const compared = typeof x === 'number' && typeof y === 'number' ? x - y
       : x === null ? -1 : y === null ? 1 : String(x).localeCompare(String(y), 'zh-TW');
-    return (sort.ascending ? compared : -compared) || a.id.localeCompare(b.id);
+    return (sort.direction === 'ascending' ? compared : -compared) || a.id.localeCompare(b.id);
   }), [filtered, sort]);
   const total = filtered.reduce((sum, row) => sum + row.amount, 0);
   const pages = Math.max(1, Math.ceil(sorted.length / itemsPerPage)), currentPage = Math.min(page, pages);
@@ -138,7 +143,6 @@ export default function CouponSettlementManager() {
     setView(value); setSelected(''); setPage(1); setNotice('');
     if (value === 'unsettled') {
       setSettledTimeQuery('');
-      if (sort.key === 'settledAt') setSort({ key: 'redeemedAt', ascending: false });
     }
   };
 
@@ -186,11 +190,11 @@ export default function CouponSettlementManager() {
   };
   const close = () => { if (!busy && !pending) setPreview(null); };
   const requestSort = (key: keyof Row) => {
-    setSort({ key, ascending: sort.key === key ? !sort.ascending : true }); setPage(1);
+    setSort({ key, direction: sort.key === key && sort.direction === 'ascending' ? 'descending' : 'ascending' }); setPage(1);
   };
   const getSortIcon = (key: keyof Row) => {
     if (sort.key !== key) return null;
-    const Icon = sort.ascending ? ChevronUp : ChevronDown;
+    const Icon = sort.direction === 'ascending' ? ChevronUp : ChevronDown;
     return <Icon size={14} style={{ display: 'inline', marginLeft: 4, verticalAlign: 'middle' }} />;
   };
   const headers: [keyof Row, string][] = [['name', '優惠券名稱'], ['amount', '折抵金額'], ['redeemedAt', '使用時間'],

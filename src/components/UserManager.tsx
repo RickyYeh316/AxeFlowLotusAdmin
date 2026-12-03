@@ -1,5 +1,6 @@
 'use client';
 
+import { useListSort } from '../lib/useListSort';
 import { useActionBarSelection } from './TabActionBar';
 
 import { AccountLoginHead, AccountLoginCells, compareNumbers, isLoginKey, loginValue } from './AccountLoginColumns';
@@ -31,6 +32,8 @@ type CurrentOrderRead = { order: CurrentOrder | null; failed: boolean };
 const validOrderId = (id: string) => !!id && !id.includes('/') && id !== '.' && id !== '..';
 const defaultPassengerAvatar = '/passenger-avatar-default.svg';
 
+const sortKeys = ['passengerName', 'passengerNumber', 'currentOrder', 'accountStatus', 'createdAt', 'lastLoginAt', 'loginCount', ...countColumns.map(column => column.key)];
+
 export default function UserManager() {
   const [users, setUsers] = useState<User[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -47,10 +50,8 @@ export default function UserManager() {
   const statusFlight = useRef(false);
   const statusPending = useRef<{owner: string; userId: string; operationId: string; expectedStatus: string; accountStatus: string} | null>(null);
 
-  // Sorting State
-  const [sortConfig, setSortConfig] = useState<{ key: string; direction: 'ascending' | 'descending' } | null>({
-    key: 'passengerName',
-    direction: 'ascending'
+  const [sortConfig, setSortConfig] = useListSort<string>('users', sortKeys, {
+    key: 'passengerName', direction: 'ascending'
   });
 
   // Pagination State

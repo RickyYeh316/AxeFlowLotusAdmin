@@ -77,7 +77,7 @@ window.archiveWrites=[];window.archiveUncertain=false;window.archiveStale=false;
 window.confirm=()=>false;window.alerts=[];window.alert=m=>alerts.push(m);window.statusWrites=[];window.statusUncertain=false;window.uploadedLogs=[];window.fetch=async(url,init)=>{
  if(String(url).endsWith('/webAdmin')){
   const body=JSON.parse(init.body);
-  if(body.action==='COUPONS')return {ok:true,json:async()=>({items:[],after:null})};
+  if(body.action==='COUPONS')return {ok:true,json:async()=>({items:[{id:'demo',title:'測試券',type:1,status:'active',discountAmount:50}],after:null})};
   if(body.action==='COUPON_LEDGER')return {ok:true,json:async()=>({items:[{id:'coupon1',name:'測試券',amount:50,driverId:'cab',driverName:'司機',carPlate:'AB-123',redeemedAt:1,settledAt:2,readableId:'123456',orderId:'order1',passengerName:'乘客',passengerId:'p',passengerNumber:'654098',batchId:'batch'}],driver:{id:'cab',name:'司機',carPlate:'AB-123'},after:null})};
   if(body.action==='SYSTEM_CANCEL_ORDER'){
     cancelWrites.push(body);
@@ -140,16 +140,19 @@ window.fixture={users:numbers.map((number,i)=>({id:'MEMBER-private-'+i,data:{pas
   });
   await new Promise(r=>server.listen(0,'127.0.0.1',r));
   const profile=path.join(temp,'chrome');fs.mkdirSync(profile);
-  const chrome=spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',['--headless=new','--no-first-run','--no-default-browser-check','--remote-debugging-port=0',`--user-data-dir=${profile}`,'about:blank'],{stdio:'ignore'});
-  let ws;
-  try {
+  let chrome, ws;
+  let serial=0;const waiting=new Map(),errors=[];
+  async function connectChrome() {
+    chrome=spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',['--headless=new','--no-first-run','--no-default-browser-check','--remote-debugging-port=0',`--user-data-dir=${profile}`,'about:blank'],{stdio:'ignore'});
     const portFile=path.join(profile,'DevToolsActivePort');
     for(let i=0;i<100&&!fs.existsSync(portFile);i++)await new Promise(r=>setTimeout(r,100));
     const port=fs.readFileSync(portFile,'utf8').split('\n')[0];
     const tabs=await(await fetch(`http://127.0.0.1:${port}/json`)).json();
     ws=new WebSocket(tabs.find(t=>t.type==='page').webSocketDebuggerUrl);await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject;});
-    let serial=0;const waiting=new Map(),errors=[];
     ws.onmessage=event=>{const m=JSON.parse(event.data);if(m.id){const p=waiting.get(m.id);waiting.delete(m.id);m.error?p.reject(m.error):p.resolve(m.result);}else if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails);};
+  }
+  try {
+    await connectChrome();
     const send=(method,params={})=>new Promise((resolve,reject)=>{const id=++serial;waiting.set(id,{resolve,reject});ws.send(JSON.stringify({id,method,params}));});
     const run=async expression=>{const r=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true}).catch(error=>{throw Error(JSON.stringify(error)+' expression: '+expression)});assert.equal(r.exceptionDetails,undefined,JSON.stringify(r.exceptionDetails));return r.result.value;};
     const wait=async expression=>{for(let i=0;i<250;i++){if(await run(expression))return;await new Promise(r=>setTimeout(r,30));}console.error('fixture runtime errors',errors);console.error('fixture diagnostics',await run(`({errors:document.body.innerText,frame:document.querySelector('iframe')?.contentDocument?.body.innerText,reads:window.adminReads,statusWrites:window.statusWrites,alerts:window.alerts})`));assert.fail(expression);};
@@ -935,12 +938,15 @@ window.fixture={users:numbers.map((number,i)=>({id:'MEMBER-private-'+i,data:{pas
     const firstPlate = "document.querySelector('.driver-map-item input').value";
     const sortBy = key => run(`document.querySelector('[data-syslog="dutyMap.sort.${key}"]').click()`);
     await run("document.querySelector('.driver-map-pick').click()");
-    for (const [key,plate] of [['name','CAR-40'],['name','CAR-01'],['plateNumber','CAR-01'],['plateNumber','CAR-40']]) {
+    for (const [key,plate] of [['name','CAR-40'],['name','CAR-01'],['plateNumber','CAR-01'],['plateNumber','CAR-40'],['tripStatus','CAR-01'],['tripStatus','CAR-02']]) {
       await sortBy(key);
       await wait(firstPlate+'==='+JSON.stringify(plate));
       assert.equal(await run("document.querySelector('.driver-map-item.selected input').value"),'CAR-01');
       assert.equal(await run("document.querySelector('.duty-map-marker.selected .duty-marker-label').textContent.startsWith('CAR-01')"),true);
     }
+    assert.equal(await run("Math.abs(document.querySelector('.duty-status-sort').getBoundingClientRect().right-document.querySelector('.duty-map-sort').getBoundingClientRect().right)<1"),true);
+    await sortBy('plateNumber');
+    await sortBy('plateNumber');
     await run("document.querySelector('.duty-map-filters button').click()");
     await wait("document.querySelectorAll('.driver-map-item').length===20");
     assert.equal(await run(firstPlate),'CAR-39');
@@ -1051,6 +1057,64 @@ window.fixture={users:numbers.map((number,i)=>({id:'MEMBER-private-'+i,data:{pas
     console.log('PASS: 登入頁品牌與 Google 單一入口，未授權帳號顯示錯誤，授權帳號進入勤務地圖。');
     console.log('PASS: 還原登入及登出再登入只開勤務地圖，品牌、側欄寬度、手動收合及重開地圖通過。');
     console.log('PASS: 五個列表透過側欄及頁籤切換均保留分類、訂單子類及結帳司機，關閉重開恢復預設。');
+    // Re-enter the fixture identity restored by a full browser reload.
+    await run("changeUser('test-admin')");
+    const go = title => clickReady('.menu-item[title="' + title + '"]');
+    const sortCases = [
+      ['勤務地圖', '[data-syslog="dutyMap.sort.tripStatus"]'],
+      ['司機管理', 'thead th:first-child'],
+      ['乘客管理', '[data-syslog="users.sort.number"]'],
+      ['訂單管理', '[data-syslog="order.sort.destination"]'],
+      ['優惠券管理', 'thead th:nth-child(3) button'],
+      ['優惠券結帳', '[data-syslog="settlement.sort.carPlate"]']
+    ];
+    async function openSortPage(title) {
+      await go(title);
+      if (title === '優惠券結帳') await clickReady(control('settlement.filter','all'));
+    }
+    function descending(selector) {
+      const node = 'document.querySelector(' + JSON.stringify(selector) + ')';
+      return '!!' + node + '?.querySelector(".lucide-chevron-down") || ' + node + '?.textContent.includes("↓")';
+    }
+    for (const [title,selector] of sortCases) {
+      await openSortPage(title);
+      await clickReady(selector);
+      await clickReady(selector);
+      await wait(descending(selector));
+    }
+    for (const [title,selector] of sortCases) {
+      await openSortPage(title);
+      await wait(descending(selector));
+    }
+    async function verifyRestoredSorts() {
+      await wait("typeof showWorkspace === 'function' && !document.querySelector('.admin-shell')");
+      await run("fixture.drivers=[{id:'demo',data:{name:'司機',tripStatus:'IDLE'}}];showWorkspace()");
+      await wait(onlyMap);
+      for (const [title,selector] of sortCases) {
+        await openSortPage(title);
+        await wait(descending(selector));
+      }
+    }
+    await send('Page.reload');
+    await verifyRestoredSorts();
+    const exited = new Promise(resolve => chrome.once('exit', resolve));
+    await send('Browser.close');
+    await exited;
+    // Chrome can leave its old ephemeral debugging port in the temp profile.
+    fs.rmSync(path.join(profile,'DevToolsActivePort'), {force:true});
+    await connectChrome();
+    await send('Page.enable');
+    await send('Page.navigate',{url:`http://127.0.0.1:${server.address().port}`});
+    await verifyRestoredSorts();
+    await clickReady('.btn-signout');
+    await wait("!!document.querySelector('.login-card')");
+    assert.equal(await run("Object.keys(localStorage).filter(key=>key.startsWith('lotus.listSort.')).length"),0);
+    await run("changeUser('test-admin')");
+    await wait(onlyMap);
+    assert.equal(await run("!!document.querySelector('.duty-map-sort svg')"),false);
+    await go('司機管理');
+    await wait("!!document.querySelector('thead .passenger-heading button:last-child .lucide-chevron-up')");
+    console.log('PASS: 六個列表分別保留排序欄位與降冪，切頁、重載、關閉並重開 Chrome 均還原，登出再以同 UID 登入恢復預設。');
     console.log('sysLog auth/stream upload fixture PASS. Screenshots: '+temp);
   } finally {ws?.close();chrome.kill('SIGTERM');await new Promise(r=>server.close(r));}
 })().catch(e=>{console.error(e);process.exitCode=1;});

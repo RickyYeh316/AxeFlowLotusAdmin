@@ -771,6 +771,8 @@ body.modal-open .workspace-tabs-bar {
   font-weight: 600;
 }
 
+.duty-map-sort .duty-status-sort { margin-inline-start: auto; }
+
 .duty-map-sort button {
   display: inline-flex;
   align-items: center;

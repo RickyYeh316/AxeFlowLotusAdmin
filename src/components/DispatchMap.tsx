@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { useListSort } from '../lib/useListSort';
 import { DriverTripStatus } from '../types';
 import { db } from '../firebase/config';
 import { collection, onSnapshot } from '../lib/loggedFirestore';
@@ -29,7 +30,8 @@ const dutyScopes = [
 type DutyScope = typeof dutyScopes[number]['value'];
 const driverSortFields = [
   { key: 'name', label: '司機' },
-  { key: 'plateNumber', label: '車牌' }
+  { key: 'plateNumber', label: '車牌' },
+  { key: 'tripStatus', label: '勤務狀態' }
 ] as const;
 type DriverSortKey = typeof driverSortFields[number]['key'];
 
@@ -108,13 +110,16 @@ export default function DispatchMap({ apiKey, active = true }: DispatchMapProps)
   const [selection, setSelection] = useState<{ email: string; position: google.maps.LatLngLiteral; zoomToDriver: boolean } | null>(null);
   const [scope, setScope] = useState<DutyScope>('all');
   const visibleDrivers = useMemo(() => scope === 'all' ? drivers : drivers.filter(driver => driver.connection === scope), [drivers, scope]);
-  const [sort, setSort] = useState<{ key: DriverSortKey; ascending: boolean } | null>(null);
+  const [sort, setSort] = useListSort<DriverSortKey>('dispatch', driverSortFields.map(field => field.key), null);
   const listDrivers = useMemo(() => {
     if (!sort) return visibleDrivers;
-    const { key, ascending } = sort;
-    return [...visibleDrivers].sort((a, b) => ascending
-      ? a[key].localeCompare(b[key], 'zh-TW')
-      : b[key].localeCompare(a[key], 'zh-TW'));
+    const { key, direction } = sort;
+    return [...visibleDrivers].sort((a, b) => {
+      const compared = key === 'tripStatus'
+        ? a.tripStatus.localeCompare(b.tripStatus)
+        : a[key].localeCompare(b[key], 'zh-TW');
+      return direction === 'ascending' ? compared : -compared;
+    });
   }, [visibleDrivers, sort]);
   const selectedDriver = visibleDrivers.find(driver => driver.email === selection?.email) ?? null;
   const focusPosition = selectedDriver ? selection?.position ?? null : null;
@@ -356,14 +361,14 @@ export default function DispatchMap({ apiKey, active = true }: DispatchMapProps)
             ))}
           </div>
           <div className="passenger-heading duty-map-sort" role="group" aria-label="司機列表排序">
-            {driverSortFields.map(({ key, label }, index) => (
+            {driverSortFields.map(({ key, label }) => (
               <React.Fragment key={key}>
-                {index > 0 && <span aria-hidden="true">/</span>}
-                <button type="button" data-syslog={`dutyMap.sort.${key}`}
-                  aria-label={sort?.key === key ? `${label}（${sort.ascending ? '升冪' : '降冪'}）` : label}
-                  onClick={() => setSort(current => ({ key, ascending: current?.key === key ? !current.ascending : true }))}>
+                {key === 'plateNumber' && <span aria-hidden="true">/</span>}
+                <button type="button" className={key === 'tripStatus' ? 'duty-status-sort' : undefined} data-syslog={`dutyMap.sort.${key}`}
+                  aria-label={sort?.key === key ? `${label}（${sort.direction === 'ascending' ? '升冪' : '降冪'}）` : label}
+                  onClick={() => setSort({ key, direction: sort?.key === key && sort.direction === 'ascending' ? 'descending' : 'ascending' })}>
                   {label}
-                  {sort?.key === key && (sort.ascending ? <ChevronUp size={14} /> : <ChevronDown size={14} />)}
+                  {sort?.key === key && (sort.direction === 'ascending' ? <ChevronUp size={14} /> : <ChevronDown size={14} />)}
                 </button>
               </React.Fragment>
             ))}
