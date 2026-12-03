@@ -925,9 +925,13 @@ window.fixture={users:numbers.map((number,i)=>({id:'MEMBER-private-'+i,data:{pas
     await run(`fixture.drivers=Array.from({length:40},(_,i)=>({id:'driver-'+i,data:{
       name:'司機'+String(40-i).padStart(2,'0'),carPlate:'CAR-'+String(i+1).padStart(2,'0'),
       presenceStatus:i%2?'DISCONNECTED':'CONNECTED',tripStatus:'IDLE',
-      currentLocation:{lat:25.03+i/1000,lng:121.53+i/1000}
+      currentLocation:{lat:25.03+i/1000,lng:121.53+i/1000,speed:[39,68,0][i]}
     }}));showDutyMap()`);
     await wait("document.querySelectorAll('.driver-map-item').length===40");
+    for (const [plate, label] of [['CAR-01','39 km/h'],['CAR-02','68 km/h'],['CAR-03','靜止']]) {
+      const speed = await run(`[...document.querySelectorAll('.driver-map-meta')].find(row => row.querySelector('input').value === ${JSON.stringify(plate)}).lastElementChild.textContent`);
+      assert.equal(speed, label);
+    }
     const firstPlate = "document.querySelector('.driver-map-item input').value";
     const sortBy = key => run(`document.querySelector('[data-syslog="dutyMap.sort.${key}"]').click()`);
     await run("document.querySelector('.driver-map-pick').click()");

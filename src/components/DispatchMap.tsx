@@ -395,7 +395,7 @@ export default function DispatchMap({ apiKey, active = true }: DispatchMapProps)
                       </span>
                       <span className="driver-map-meta">
                         <CopyableMapValue label="車牌" value={driver.plateNumber} />
-                        <span>{driver.currentLocation.speed ? `${Math.round(driver.currentLocation.speed * 3.6)} km/h` : '靜止'}</span>
+                        <span>{driver.currentLocation.speed ? `${driver.currentLocation.speed} km/h` : '靜止'}</span>
                       </span>
                       <CopyableMapValue label="經緯度" className="driver-map-coordinates"
                         value={`${driver.currentLocation.lat.toFixed(6)}, ${driver.currentLocation.lng.toFixed(6)}`} />
