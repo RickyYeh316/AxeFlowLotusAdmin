@@ -1,5 +1,6 @@
 'use client';
 import { auth } from '../firebase/config';
+import { FirebaseError } from 'firebase/app';
 import * as fs from 'firebase/firestore';
 import { recordSystemLog } from './systemLogs/client';
 export * from 'firebase/firestore';
@@ -28,6 +29,13 @@ function execute(fn: Function, args: any[], action: string, priority = true) {
     log('REQUEST_FAILED', { ...data, code: errorCode(error) }, true);
     throw error;
   });
+}
+// The transaction also protects against another client creating the same document after the list was loaded.
+export function createDoc(ref: fs.DocumentReference, data: fs.DocumentData): Promise<void> {
+  return execute(() => fs.runTransaction(ref.firestore, async tx => {
+    if ((await tx.get(ref)).exists()) throw new FirebaseError('already-exists', 'Document already exists');
+    tx.set(ref, data);
+  }), [ref, data], 'CREATE');
 }
 export const updateDoc = ((...args: any[]) => execute(fs.updateDoc, args, 'UPDATE')) as typeof fs.updateDoc;
 export const addDoc = ((...args: any[]) => execute(fs.addDoc, args, 'CREATE')) as typeof fs.addDoc;

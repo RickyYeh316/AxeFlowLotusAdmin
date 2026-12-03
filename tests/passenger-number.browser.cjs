@@ -56,6 +56,15 @@ export const getDoc=async ref=>{
 };
 export const Timestamp={now:()=>({toDate:()=>new Date()}),fromDate:v=>v};
 export const addDoc=()=>{throw Error('Unexpected write')};export const deleteDoc=addDoc;
+export async function runTransaction(_db,action){
+ await action({
+   get:async ref=>({exists:()=>window.fixture.drivers.some(d=>d.id===ref.id)}),
+   set:(ref,data)=>{
+     if(window.fixture.drivers.some(d=>d.id===ref.id))throw Error('Unexpected overwrite');
+     window.fixture.drivers.push({id:ref.id,data});window.reemitDrivers();
+   }
+ });
+}
 export const updateDoc=async(ref,fields)=>{
  if(!window.driverEdits || ref.path!=='drivers/c')throw Error('Unexpected update');
  window.driverEdits.push(fields);
@@ -805,7 +814,7 @@ window.fixture={users:numbers.map((number,i)=>({id:'MEMBER-private-'+i,data:{pas
     await run(`document.querySelector('button[data-syslog="drivers.edit"]').click()`);
     await wait(`document.querySelector('input[placeholder="ABC-1234"]')?.value==='ZZZ'`);
     assert.deepEqual(await run(`[...document.querySelectorAll('form .form-label')].map(el=>el.textContent)`),
-      ['帳號','車牌','司機','廠牌','車款']);
+      ['帳號','車牌','司機','廠牌','車款','備註']);
     assert.equal(await run(`document.querySelector('#driver-account').disabled`),true);
     assert.deepEqual(await run(`[...document.querySelectorAll('.driver-edit-fields input')].map(i=>[i.placeholder,i.required])`),
       [['ABC-1234',true],['行大運',true],['TOYOTA',false],['Altis',false]]);
@@ -837,14 +846,17 @@ window.fixture={users:numbers.map((number,i)=>({id:'MEMBER-private-'+i,data:{pas
     }
     assert.equal(await run(`document.querySelectorAll('form select').length`),0);
     await run(`window.driverEdits=[];Object.assign(fixture.drivers[1].data,{tripStatus:'IN_QUEUE',accountStatus:'ACTIVE',name:'Updated'})`);
+    await fill('[name="note"]','舊戶測試');
     await fill('input[name="carModel"]','');
     await run(`document.querySelector('form').requestSubmit()`);
     await wait(`!document.querySelector('form') && driverEdits.length===1`);
-    assert.deepEqual(await run(`Object.keys(driverEdits[0]).sort()`),['carModel','updatedAt']);
+    assert.deepEqual(await run(`Object.keys(driverEdits[0]).sort()`),['carModel','note','updatedAt']);
     assert.equal(await run(`fixture.drivers[1].data.phone`),'0912000000');
     await run(`delete fixture.drivers[1].data.phone;reemitDrivers()`);
     await run(`document.querySelector('button[data-syslog="drivers.edit"]').click()`);
     await run(`document.querySelector('input[name="carPlate"]').focus()`);
+    assert.equal(await run(`document.querySelector('[name="note"]').value`),'舊戶測試');
+    await fill('[name="note"]','');
     await fill('input[name="carPlate"]','abc-1234');
     await run(`document.querySelector('input[name="name"]').focus()`);
     await wait(`document.querySelector('input[name="carPlate"]').value==='ABC-1234'`);
@@ -857,11 +869,46 @@ window.fixture={users:numbers.map((number,i)=>({id:'MEMBER-private-'+i,data:{pas
     assert.deepEqual(await run(`[driverEdits[1].carPlate,driverEdits[1].plateNumber,driverEdits[1].name,driverEdits[1].carMaker,driverEdits[1].carModel]`),
       ['ABC-1234','ABC-1234','新司機','Tesla','Model Y']);
     assert.equal(await run(`Object.hasOwn(fixture.drivers[1].data,'phone')`),false);
+    assert.equal(await run(`fixture.drivers[1].data.note`),'');
     await fill('input[placeholder^="搜尋司機"]','ABC-1234');
     await wait(`document.querySelector('tbody td:nth-child(3)')?.textContent==='Tesla Model Y'`);
     assert.equal(await run(`[...document.querySelectorAll('button')].some(b=>b.textContent.includes('註冊新司機'))`),false);
     assert.equal(await run(`document.querySelector('[data-syslog="drivers.edit"]').textContent.trim()`),'編輯');
     console.log('PASS: 司機列表編輯文字按鈕、封存雙向恢復、輸入欄位焦點穩定、車牌大寫、手機保留及缺值儲存。');
+    const openCreate = () => run(`document.querySelector('[data-syslog="drivers.create"]').click()`);
+    const submitDriver = () => run(`document.querySelector('form button[type="submit"]').click()`);
+    await openCreate();
+    await wait(`document.querySelector('.modal-title')?.textContent==='新增司機資訊'`);
+    assert.equal(await run(`document.querySelector('#driver-account').required`),true);
+    await fill('#driver-account','invalid-email');
+    await submitDriver();
+    await wait(`alerts.at(-1)==='請輸入有效的 Email 地址' && !!document.querySelector('form')`);
+    await fill('#driver-account',' Peter123@Example.COM ');
+    await submitDriver();
+    await wait(`document.querySelector('form') && document.body.textContent.includes('請填寫車牌與司機姓名')`);
+    await fill('[name="carPlate"]','xyz-1234');
+    await fill('[name="name"]','預建測試');
+    await fill('[name="note"]','老闆提供');
+    await submitDriver();
+    await wait(`!document.querySelector('form') && document.querySelector('[data-syslog="drivers.filter.SUSPENDED"]').getAttribute('aria-pressed')==='true'`);
+    const created = await run(`fixture.drivers.find(d=>d.id==='peter123@example.com').data`);
+    assert.deepEqual([created.email,created.name,created.carPlate,created.plateNumber,created.note,created.accountStatus,created.tripStatus,created.loginCount],
+      ['peter123@example.com','預建測試','XYZ-1234','XYZ-1234','老闆提供','PENDING','OFFLINE',0]);
+    assert.equal(Object.hasOwn(created,'lastLoginAt'),false);
+    assert.equal(await run(`document.body.textContent.includes('老闆提供')`),false);
+    await openCreate();
+    await fill('#driver-account','PETER123@example.com');
+    await submitDriver();
+    await wait(`alerts.at(-1)==='此司機帳號已存在'`);
+    await run(`fixture.drivers.push({id:'racing@example.com',data:{name:'既有',accountStatus:'ACTIVE'}});alerts.length=0`);
+    await fill('#driver-account','Racing@example.com');
+    await fill('[name="name"]','第二位');
+    await fill('[name="carPlate"]','ABC-123');
+    await submitDriver();
+    await wait(`alerts.at(-1)==='此司機帳號已存在' && !!document.querySelector('form')`);
+    assert.deepEqual(await run(`fixture.drivers.find(d=>d.id==='racing@example.com').data`),{name:'既有',accountStatus:'ACTIVE'});
+    await run(`document.querySelector('.modal-footer button[type="button"]').click()`);
+    console.log('PASS: 預建小寫帳號、必填、備註只在表單顯示、登入零次、停用分類及兩種重複帳號檢查。');
     await run(`fixture.orders=fixture.orders.slice(0,2);fixture.orders.forEach((o,i)=>Object.assign(o.data,{
       status:'ACCEPTED',carPlate:i?'AAA-1000':'ZZZ-9000',driverName:i?'Zed':'Amy'
     }));showView('orders')`);

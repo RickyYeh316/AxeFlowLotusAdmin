@@ -66,6 +66,7 @@ export interface Driver {
   avatar?: string; // UI avatar
   phone?: string; // UI phone
   carColor?: string; // Optional metadata
+  note?: string; // 司機管理備註
   carMaker?: string; // Optional metadata
   carModel?: string; // Optional metadata
   currentLocation?: LocationData;

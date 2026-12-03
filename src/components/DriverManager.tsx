@@ -7,8 +7,8 @@ import { useActionBarSelection } from './TabActionBar';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { adminApi, AdminApiError } from '../lib/adminApi';
 import { db } from '../firebase/config';
-import { collection, onSnapshot, doc, updateDoc } from '../lib/loggedFirestore';
-import { Search, RefreshCw, X, Check, AlertTriangle, ChevronUp, ChevronDown } from 'lucide-react';
+import { collection, onSnapshot, doc, updateDoc, createDoc, serverTimestamp } from '../lib/loggedFirestore';
+import { Plus, Search, RefreshCw, X, Check, AlertTriangle, ChevronUp, ChevronDown } from 'lucide-react';
 import { DriverTripStatus, DriverAccountStatus } from '../types';
 import DriverDutyBadge from './DriverDutyBadge';
 import { readDriverDuty, type DriverRow } from '../lib/driverDuty';
@@ -50,6 +50,12 @@ export default function DriverManager() {
 
   // Modal states
   const [editingDriver, setEditingDriver] = useState<DriverRow | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const submittingForm = useRef(false);
+  const formOpen = creating || !!editingDriver;
+  const [email, setEmail] = useState('');
+  const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   // Form states
@@ -59,7 +65,7 @@ export default function DriverManager() {
   const [carModel, setCarModel] = useState('');
 
   useEffect(() => {
-    if (editingDriver) {
+    if (formOpen) {
       document.body.classList.add('modal-open');
     } else {
       document.body.classList.remove('modal-open');
@@ -67,7 +73,7 @@ export default function DriverManager() {
     return () => {
       document.body.classList.remove('modal-open');
     };
-  }, [editingDriver]);
+  }, [formOpen]);
 
   // Listen to Firestore
   useEffect(() => {
@@ -100,6 +106,7 @@ export default function DriverManager() {
           carColor: data.carColor || '',
           carMaker: data.carMaker || '',
           carModel: data.carModel || '',
+          note: typeof data.note === 'string' ? data.note : '',
           avatar: data.avatar,
           ...duty,
           accountStatus: parsedAccountStatus as DriverAccountStatus,
@@ -188,43 +195,87 @@ export default function DriverManager() {
     return sortedDrivers.slice(start, start + itemsPerPage);
   }, [sortedDrivers, currentPage, itemsPerPage]);
 
-  const openEditModal = (driver: DriverRow) => {
+  const openForm = (driver: DriverRow | null) => {
     setEditingDriver(driver);
-    setName(driver.name);
-    setCarPlate(driver.plateNumber || driver.carPlate || '');
-    setCarMaker(driver.carMaker || '');
-    setCarModel(driver.carModel || '');
+    setCreating(!driver);
+    setEmail(driver?.email || '');
+    setNote(driver?.note || '');
+    setName(driver?.name || '');
+    setCarPlate(driver?.plateNumber || driver?.carPlate || '');
+    setCarMaker(driver?.carMaker || '');
+    setCarModel(driver?.carModel || '');
     setError(null);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const closeForm = () => {
+    setCreating(false);
+    setEditingDriver(null);
+  };
+
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError(null);
 
-    if (!editingDriver) return;
+    if (!formOpen || submittingForm.current) return;
+    const account = email.trim().toLowerCase();
+    if (creating) {
+      const emailInput = e.currentTarget.elements.namedItem('email') as HTMLInputElement;
+      if (!emailInput.validity.valid || !/^[^\s@/]+@[^\s@/]+\.[^\s@/]+$/.test(account)) {
+        window.alert('請輸入有效的 Email 地址');
+        emailInput.focus();
+        return;
+      }
+      if (drivers.some(driver => driver.email.toLowerCase() === account)) {
+        window.alert('此司機帳號已存在');
+        return;
+      }
+    }
     if (!name.trim() || !carPlate.trim()) {
       setError('請填寫車牌與司機姓名。');
       return;
     }
 
+    submittingForm.current = true;
+    setSaving(true);
     try {
-      const driverRef = doc(db, 'drivers', editingDriver.email);
       const plate = carPlate.trim().toUpperCase();
-      const changes: Record<string, string> = {};
-      if (name.trim() !== editingDriver.name) changes.name = name.trim();
-      if (plate !== editingDriver.carPlate) {
-        changes.carPlate = plate;
-        changes.plateNumber = plate;
+      if (creating) {
+        await createDoc(doc(db, 'drivers', account), {
+          email: account, name: name.trim(), carPlate: plate, plateNumber: plate,
+          carMaker: carMaker.trim(), carModel: carModel.trim(),
+          ...(note.trim() && { note: note.trim() }),
+          accountStatus: DriverAccountStatus.PENDING, tripStatus: DriverTripStatus.OFFLINE,
+          presenceStatus: 'UNKNOWN', loginCount: 0,
+          createdAt: serverTimestamp(), updatedAt: serverTimestamp()
+        });
+        setAccountFilter(DriverAccountStatus.SUSPENDED);
+        setSearchQuery('');
+        setCurrentPage(1);
+      } else if (editingDriver) {
+        const driverRef = doc(db, 'drivers', editingDriver.email);
+        const changes: Record<string, string> = {};
+        if (name.trim() !== editingDriver.name) changes.name = name.trim();
+        if (plate !== editingDriver.carPlate) {
+          changes.carPlate = plate;
+          changes.plateNumber = plate;
+        }
+        if (carMaker.trim() !== (editingDriver.carMaker || '')) changes.carMaker = carMaker.trim();
+        if (carModel.trim() !== (editingDriver.carModel || '')) changes.carModel = carModel.trim();
+        if (note.trim() !== (editingDriver.note || '')) changes.note = note.trim();
+        if (Object.keys(changes).length) {
+          await updateDoc(driverRef, { ...changes, updatedAt: new Date() });
+        }
       }
-      if (carMaker.trim() !== (editingDriver.carMaker || '')) changes.carMaker = carMaker.trim();
-      if (carModel.trim() !== (editingDriver.carModel || '')) changes.carModel = carModel.trim();
-      if (Object.keys(changes).length) {
-        await updateDoc(driverRef, { ...changes, updatedAt: new Date() });
+      closeForm();
+    } catch (err) {
+      if (creating && err instanceof Error && 'code' in err && err.code === 'already-exists') {
+        window.alert('此司機帳號已存在');
+      } else {
+        setError(creating ? '新增失敗，請重試。' : '儲存失敗，請重試。');
       }
-      setEditingDriver(null);
-    } catch (err: any) {
-      console.error("Failed to save driver:", err);
-      setError(err.message || '儲存失敗，請重試。');
+    } finally {
+      submittingForm.current = false;
+      setSaving(false);
     }
   };
 
@@ -270,6 +321,8 @@ export default function DriverManager() {
             ))}
             <button type="button" className="btn-secondary" disabled={loading} data-syslog="drivers.reload"
               onClick={() => setReloadKey(key => key + 1)}><RefreshCw size={14} /> 重新整理</button>
+            <button type="button" className="btn-primary" style={{ marginLeft: 'auto' }} disabled={loading || !!listError}
+              data-syslog="drivers.create" onClick={() => openForm(null)}><Plus size={16} /> 新增司機</button>
           </div>
         </div>
       </div>
@@ -348,7 +401,7 @@ export default function DriverManager() {
                   </td>
                   <td>
                     <div className="action-btn-row">
-                      <button type="button" onClick={() => openEditModal(driver)} className="btn-secondary table-action-button" data-syslog="drivers.edit">
+                      <button type="button" onClick={() => openForm(driver)} className="btn-secondary table-action-button" data-syslog="drivers.edit">
                         編輯
                       </button>
                       {categories.map(([target, label]) => target !== 'ALL' &&
@@ -375,13 +428,12 @@ export default function DriverManager() {
 )}
       </div>
 
-      {/* Edit Modal */}
-      {editingDriver && (
+      {formOpen && (
         <div className="modal-overlay driver-edit-overlay">
           <div className="glass modal-content animate-fade-in" style={{ background: '#0c0d16', border: '1px solid var(--border-color-hover)' }}>
             <div className="modal-header">
-              <h3 className="modal-title">編輯司機資訊</h3>
-              <button onClick={() => setEditingDriver(null)} style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer' }}>
+              <h3 className="modal-title">{creating ? '新增司機資訊' : '編輯司機資訊'}</h3>
+              <button disabled={saving} onClick={closeForm} style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer' }}>
                 <X size={18} />
               </button>
             </div>
@@ -393,38 +445,43 @@ export default function DriverManager() {
               </div>
             )}
 
-            <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <form noValidate={creating} onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
               <div className="form-group">
                 <label htmlFor="driver-account" className="form-label">帳號</label>
-                <input id="driver-account" type="email" value={editingDriver.email} className="form-input" disabled />
+                <input id="driver-account" name="email" type="email" value={email} onChange={e => setEmail(e.target.value)}
+                  className="form-input" required={creating} disabled={!creating || saving} />
               </div>
 
               <div className="driver-edit-fields">
                 <label className="form-group">
                   <span className="form-label">車牌</span>
-                  <input className="form-input" name="carPlate" value={carPlate} onChange={e => setCarPlate(e.target.value)} onBlur={e => setCarPlate(e.target.value.toUpperCase())} placeholder="ABC-1234" required />
+                  <input className="form-input" disabled={saving} name="carPlate" value={carPlate} onChange={e => setCarPlate(e.target.value)} onBlur={e => setCarPlate(e.target.value.toUpperCase())} placeholder="ABC-1234" required />
                 </label>
                 <label className="form-group">
                   <span className="form-label">司機</span>
-                  <input className="form-input" name="name" value={name} onChange={e => setName(e.target.value)} placeholder="行大運" required />
+                  <input className="form-input" disabled={saving} name="name" value={name} onChange={e => setName(e.target.value)} placeholder="行大運" required />
                 </label>
                 <label className="form-group">
                   <span className="form-label">廠牌</span>
-                  <input className="form-input" name="carMaker" value={carMaker} onChange={e => setCarMaker(e.target.value)} placeholder="TOYOTA" />
+                  <input className="form-input" disabled={saving} name="carMaker" value={carMaker} onChange={e => setCarMaker(e.target.value)} placeholder="TOYOTA" />
                 </label>
                 <label className="form-group">
                   <span className="form-label">車款</span>
-                  <input className="form-input" name="carModel" value={carModel} onChange={e => setCarModel(e.target.value)} placeholder="Altis" />
+                  <input className="form-input" disabled={saving} name="carModel" value={carModel} onChange={e => setCarModel(e.target.value)} placeholder="Altis" />
                 </label>
               </div>
 
+              <label className="form-group">
+                <span className="form-label">備註</span>
+                <textarea className="form-input" rows={2} name="note" value={note} onChange={e => setNote(e.target.value)} disabled={saving} />
+              </label>
               <div className="modal-footer">
-                <button type="button" onClick={() => setEditingDriver(null)} className="btn-secondary">
+                <button type="button" disabled={saving} onClick={closeForm} className="btn-secondary">
                   取消
                 </button>
-                <button type="submit" className="btn-primary">
+                <button type="submit" disabled={saving} className="btn-primary" data-syslog={creating ? 'drivers.create.submit' : 'drivers.edit.submit'}>
                   <Check size={16} />
-                  確認儲存
+                  {creating ? '確認新增' : '確認儲存'}
                 </button>
               </div>
             </form>
