@@ -1,6 +1,6 @@
 'use client';
 
-import { useListSort } from '../lib/useListSort';
+import { useListPageSize, useListSort } from '../lib/useListSort';
 import { useActionBarSelection } from './TabActionBar';
 
 import ListPagination from './ListPagination';
@@ -28,7 +28,7 @@ const journalKey = (uid: string) => `lotus-coupon-operation:${uid}`;
 const sortColumns = [['type', '類型'], ['title', '顯示名稱'], ['discountAmount', '折抵金額'], ['startDate', '有效起始日'], ['endDate', '有效到期日']] as const;
 
 export default function MarketingManager() {
-  const [itemsPerPage, setItemsPerPage] = useState(10);
+  const [itemsPerPage, setItemsPerPage] = useListPageSize('marketing');
   const [rows, setRows] = useState<CouponRow[]>([]), [loading, setLoading] = useState(true);
   const [error, setError] = useState(''), [notice, setNotice] = useState('');
   const [view, setView] = useActionBarSelection<'valid' | 'invalid' | 'all'>('category', 'valid');

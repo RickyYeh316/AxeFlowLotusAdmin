@@ -1,6 +1,6 @@
 'use client';
 
-import { useListSort } from '../lib/useListSort';
+import { useListPageSize, useListSort } from '../lib/useListSort';
 import { useActionBarSelection } from './TabActionBar';
 
 import ListPagination from './ListPagination';
@@ -30,7 +30,7 @@ const defaultSort = { key: 'redeemedAt', direction: 'descending' } as const;
 const sortKeys: (keyof Row)[] = ['name', 'amount', 'redeemedAt', 'readableId', 'passengerName', 'passengerNumber', 'carPlate', 'driverName', 'settledAt'];
 
 export default function CouponSettlementManager() {
-  const [itemsPerPage, setItemsPerPage] = useState(10);
+  const [itemsPerPage, setItemsPerPage] = useListPageSize('couponSettlement');
   const [rows, setRows] = useState<Row[]>([]), [drivers, setDrivers] = useState<Driver[]>([]);
   const [view, setView] = useActionBarSelection<View>('category', 'unsettled');
   const [settledTimeQuery, setSettledTimeQuery] = useState('');

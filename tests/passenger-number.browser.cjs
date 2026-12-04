@@ -1062,37 +1062,47 @@ window.fixture={users:numbers.map((number,i)=>({id:'MEMBER-private-'+i,data:{pas
     const go = title => clickReady('.menu-item[title="' + title + '"]');
     const sortCases = [
       ['勤務地圖', '[data-syslog="dutyMap.sort.tripStatus"]'],
-      ['司機管理', 'thead th:first-child'],
-      ['乘客管理', '[data-syslog="users.sort.number"]'],
-      ['訂單管理', '[data-syslog="order.sort.destination"]'],
-      ['優惠券管理', 'thead th:nth-child(3) button'],
-      ['優惠券結帳', '[data-syslog="settlement.sort.carPlate"]']
+      ['司機管理', 'thead th:first-child', 20],
+      ['乘客管理', '[data-syslog="users.sort.number"]', 50],
+      ['訂單管理', '[data-syslog="order.sort.destination"]', 100],
+      ['優惠券管理', 'thead th:nth-child(3) button', 20],
+      ['優惠券結帳', '[data-syslog="settlement.sort.carPlate"]', 50]
     ];
     async function openSortPage(title) {
       await go(title);
+      if (title === '訂單管理') await clickReady(control('order.filter','all'));
       if (title === '優惠券結帳') await clickReady(control('settlement.filter','all'));
     }
     function descending(selector) {
       const node = 'document.querySelector(' + JSON.stringify(selector) + ')';
       return '!!' + node + '?.querySelector(".lucide-chevron-down") || ' + node + '?.textContent.includes("↓")';
     }
-    for (const [title,selector] of sortCases) {
+    const pageSizeSelector = '[aria-label="每頁顯示筆數"]';
+    const expectSize = size => wait(`document.querySelector('${pageSizeSelector}')?.value === '${size}'`);
+    for (const [title,selector,size] of sortCases) {
       await openSortPage(title);
+      if (size) {
+        await expectSize(10);
+        await fill(pageSizeSelector, String(size));
+      }
       await clickReady(selector);
       await clickReady(selector);
       await wait(descending(selector));
+      if (size) await expectSize(size);
     }
-    for (const [title,selector] of sortCases) {
+    for (const [title,selector,size] of sortCases) {
       await openSortPage(title);
       await wait(descending(selector));
+      if (size) await expectSize(size);
     }
     async function verifyRestoredSorts() {
       await wait("typeof showWorkspace === 'function' && !document.querySelector('.admin-shell')");
       await run("fixture.drivers=[{id:'demo',data:{name:'司機',tripStatus:'IDLE'}}];showWorkspace()");
       await wait(onlyMap);
-      for (const [title,selector] of sortCases) {
+      for (const [title,selector,size] of sortCases) {
         await openSortPage(title);
         await wait(descending(selector));
+        if (size) await expectSize(size);
       }
     }
     await send('Page.reload');
@@ -1108,12 +1118,18 @@ window.fixture={users:numbers.map((number,i)=>({id:'MEMBER-private-'+i,data:{pas
     await verifyRestoredSorts();
     await clickReady('.btn-signout');
     await wait("!!document.querySelector('.login-card')");
-    assert.equal(await run("Object.keys(localStorage).filter(key=>key.startsWith('lotus.listSort.')).length"),0);
+    assert.equal(await run("Object.keys(localStorage).filter(key=>key.startsWith('lotus.listSort.') || key.startsWith('lotus.listPageSize.')).length"),0);
     await run("changeUser('test-admin')");
     await wait(onlyMap);
     assert.equal(await run("!!document.querySelector('.duty-map-sort svg')"),false);
     await go('司機管理');
     await wait("!!document.querySelector('thead .passenger-heading button:last-child .lucide-chevron-up')");
+    for (const [title,,size] of sortCases) {
+      if (!size) continue;
+      await openSortPage(title);
+      await expectSize(10);
+    }
+    console.log('PASS: 五個管理列表各自保留每頁筆數；切頁、重新整理、重開 Chrome 後還原，登出再登入均回到 10 筆。');
     console.log('PASS: 六個列表分別保留排序欄位與降冪，切頁、重載、關閉並重開 Chrome 均還原，登出再以同 UID 登入恢復預設。');
     console.log('sysLog auth/stream upload fixture PASS. Screenshots: '+temp);
   } finally {ws?.close();chrome.kill('SIGTERM');await new Promise(r=>server.close(r));}

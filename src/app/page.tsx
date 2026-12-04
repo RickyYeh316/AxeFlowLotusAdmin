@@ -1,7 +1,7 @@
 'use client';
 
 import { startSystemLog, stopSystemLog, logScreen } from '../lib/systemLogs/client';
-import { clearListSorts, SortSession, sortSessionFor } from '../lib/useListSort';
+import { clearListPreferences, ListPreferenceSession, listSessionFor } from '../lib/useListSort';
 import React, { useState, useEffect } from 'react';
 import { auth, db } from '../firebase/config';
 import { doc, getDoc } from 'firebase/firestore';
@@ -53,8 +53,8 @@ export default function Home() {
     let previousSession: string | null = null;
     let active = true;
     const unsubscribe = auth.onAuthStateChanged(async (firebaseUser) => {
-      const session = firebaseUser && sortSessionFor(firebaseUser);
-      if (previousSession && previousSession !== session) clearListSorts(previousSession);
+      const session = firebaseUser && listSessionFor(firebaseUser);
+      if (previousSession && previousSession !== session) clearListPreferences(previousSession);
       previousSession = session;
       if (firebaseUser && firebaseUser.email) {
         try {
@@ -119,10 +119,10 @@ export default function Home() {
     return <Login onLoginSuccess={handleLoginSuccess} />;
   }
 
-  const session = auth.currentUser && sortSessionFor(auth.currentUser);
-  return <SortSession.Provider value={session}>
+  const session = auth.currentUser && listSessionFor(auth.currentUser);
+  return <ListPreferenceSession.Provider value={session}>
     <AdminWorkspace key={session} adminUser={adminUser} onSignOut={handleSignOut} />
-  </SortSession.Provider>;
+  </ListPreferenceSession.Provider>;
 }
 
 function AdminWorkspace({ adminUser, onSignOut }: { adminUser: AdminUser; onSignOut: () => void }) {

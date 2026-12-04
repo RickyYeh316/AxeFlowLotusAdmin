@@ -1,8 +1,8 @@
 # LotusAH — Web 管理介面
 
-## 列表排序
+## 列表排序與每頁筆數
 
-[useListSort](src/lib/useListSort.ts) 讀寫本次登入的排序偏好。新增可排序欄位時，同步更新該列表的允許欄位，確保重新開頁可以還原。隔離 Chrome 回歸入口為 [passenger-number.browser.cjs](tests/passenger-number.browser.cjs)，涵蓋六頁排序、重新整理、重開瀏覽器與登出。
+[useListSort](src/lib/useListSort.ts) 讀寫本次登入的排序偏好。新增可排序欄位時，同步更新該列表的允許欄位，確保重新開頁可以還原。隔離 Chrome 回歸入口為 [passenger-number.browser.cjs](tests/passenger-number.browser.cjs)，涵蓋六頁排序、五個管理列表的每頁筆數、重新整理、重開瀏覽器與登出。同檔的 `useListPageSize` 與分頁選單共用筆數選項。
 
 ## 11/17 排班區管理
 

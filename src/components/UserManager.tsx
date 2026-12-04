@@ -1,6 +1,6 @@
 'use client';
 
-import { useListSort } from '../lib/useListSort';
+import { useListPageSize, useListSort } from '../lib/useListSort';
 import { useActionBarSelection } from './TabActionBar';
 
 import { AccountLoginHead, AccountLoginCells, compareNumbers, isLoginKey, loginValue } from './AccountLoginColumns';
@@ -56,7 +56,7 @@ export default function UserManager() {
 
   // Pagination State
   const [currentPage, setCurrentPage] = useState(1);
-  const [itemsPerPage, setItemsPerPage] = useState(10);
+  const [itemsPerPage, setItemsPerPage] = useListPageSize('users');
 
   // Reset page when search changes
   useEffect(() => {

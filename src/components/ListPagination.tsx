@@ -1,5 +1,6 @@
 'use client';
 
+import { pageSizes } from '../lib/useListSort';
 import { recordSystemLog } from '../lib/systemLogs/client';
 
 type Props = {
@@ -76,10 +77,9 @@ export default function ListPagination({ totalItems, currentPage, itemsPerPage, 
               cursor: 'pointer'
             }}
           >
-            <option value={10} style={{ background: '#0c0d14' }}>10 筆</option>
-            <option value={20} style={{ background: '#0c0d14' }}>20 筆</option>
-            <option value={50} style={{ background: '#0c0d14' }}>50 筆</option>
-            <option value={100} style={{ background: '#0c0d14' }}>100 筆</option>
+            {pageSizes.map(size => (
+              <option key={size} value={size} style={{ background: '#0c0d14' }}>{size} 筆</option>
+            ))}
           </select>
         </div>
       </div>

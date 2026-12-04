@@ -6,51 +6,72 @@ import type { User } from 'firebase/auth';
 const listIds = ['dispatch', 'drivers', 'users', 'orders', 'marketing', 'couponSettlement'] as const;
 type ListId = typeof listIds[number];
 type Sort<K extends string> = { key: K; direction: 'ascending' | 'descending' };
-export const SortSession = createContext<string | null>(null);
+export const pageSizes = [10, 20, 50, 100] as const;
+export const ListPreferenceSession = createContext<string | null>(null);
 
-export function sortSessionFor(user: User) {
+export function listSessionFor(user: User) {
   return JSON.stringify([user.uid, user.metadata?.lastSignInTime]);
 }
 
-function storageKey(session: string, list: ListId) {
-  return 'lotus.listSort.' + session + '.' + list;
+type Preference = 'listSort' | 'listPageSize';
+
+function storageKey(session: string, list: ListId, preference: Preference) {
+  return 'lotus.' + preference + '.' + session + '.' + list;
 }
 
-export function clearListSorts(session: string) {
+export function clearListPreferences(session: string) {
   try {
-    for (const list of listIds) localStorage.removeItem(storageKey(session, list));
+    for (const list of listIds) {
+      localStorage.removeItem(storageKey(session, list, 'listSort'));
+      if (list !== 'dispatch') localStorage.removeItem(storageKey(session, list, 'listPageSize'));
+    }
   } catch {
     // Browser storage may be disabled.
   }
 }
 
-export function useListSort<K extends string>(list: ListId, keys: readonly K[], initial: Sort<K>): readonly [Sort<K>, (value: Sort<K>) => void];
-export function useListSort<K extends string>(list: ListId, keys: readonly K[], initial: null): readonly [Sort<K> | null, (value: Sort<K>) => void];
-export function useListSort<K extends string>(list: ListId, keys: readonly K[], initial: Sort<K> | null) {
-  const session = useContext(SortSession);
-  const key = session && storageKey(session, list);
-  const [sort, setSort] = useState<Sort<K> | null>(() => {
+function useListPreference<T>(list: ListId, preference: Preference, initial: T, restore: (saved: unknown) => T) {
+  const session = useContext(ListPreferenceSession);
+  const key = session && storageKey(session, list, preference);
+  const [value, setValue] = useState<T>(() => {
     if (key) {
       try {
-        const saved = JSON.parse(localStorage.getItem(key) ?? 'null');
-        if (saved && keys.includes(saved.key) && (saved.direction === 'ascending' || saved.direction === 'descending')) {
-          return { key: saved.key, direction: saved.direction };
-        }
+        return restore(JSON.parse(localStorage.getItem(key) ?? 'null'));
       } catch {
         // Use the page default if the preference cannot be read.
       }
     }
     return initial;
   });
-  function select(value: Sort<K>) {
-    setSort(value);
+
+  function select(next: T) {
+    setValue(next);
     if (key) {
       try {
-        localStorage.setItem(key, JSON.stringify(value));
+        localStorage.setItem(key, JSON.stringify(next));
       } catch {
-        // Keep sorting available even without persistent storage.
+        // The control still works when browser storage is unavailable.
       }
     }
   }
-  return [sort, select] as const;
+  return [value, select] as const;
+}
+
+export function useListPageSize(list: Exclude<ListId, 'dispatch'>) {
+  return useListPreference<number>(list, 'listPageSize', pageSizes[0],
+    saved => pageSizes.find(size => size === saved) ?? pageSizes[0]);
+}
+
+export function useListSort<K extends string>(list: ListId, keys: readonly K[], initial: Sort<K>): readonly [Sort<K>, (value: Sort<K>) => void];
+export function useListSort<K extends string>(list: ListId, keys: readonly K[], initial: null): readonly [Sort<K> | null, (value: Sort<K>) => void];
+export function useListSort<K extends string>(list: ListId, keys: readonly K[], initial: Sort<K> | null): readonly [Sort<K> | null, (value: Sort<K>) => void] {
+  return useListPreference<Sort<K> | null>(list, 'listSort', initial, saved => {
+    if (saved && typeof saved === 'object' && 'key' in saved && 'direction' in saved) {
+      const key = keys.find(field => field === saved.key);
+      if (key && (saved.direction === 'ascending' || saved.direction === 'descending')) {
+        return { key, direction: saved.direction };
+      }
+    }
+    return initial;
+  });
 }

@@ -2,7 +2,7 @@
 
 import { AccountLoginHead, AccountLoginCells, compareNumbers, isLoginKey, loginValue } from './AccountLoginColumns';
 import ListPagination from './ListPagination';
-import { useListSort } from '../lib/useListSort';
+import { useListPageSize, useListSort } from '../lib/useListSort';
 import { useActionBarSelection } from './TabActionBar';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
@@ -47,7 +47,7 @@ export default function DriverManager() {
   
   // Pagination State
   const [currentPage, setCurrentPage] = useState(1);
-  const [itemsPerPage, setItemsPerPage] = useState(10);
+  const [itemsPerPage, setItemsPerPage] = useListPageSize('drivers');
 
   // Modal states
   const [editingDriver, setEditingDriver] = useState<DriverRow | null>(null);
