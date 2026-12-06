@@ -10,8 +10,14 @@ const channel = 'lotus-order-viewer-v3';
 const readActions = new Set(['ORDER_DETAIL', 'ORDER_MAP', 'ORDER_CHAT', 'ORDER_CHAT_SEGMENT', 'ORDER_CHAT_MESSAGES']);
 
 /** 模態外殼保存列表狀態；子頁只持有訂單呈現資料，登入 token 留在 adminApi。 */
-export default function OrderDetail({orderId, onClose}: {orderId: string; onClose: () => void}) {
+export default function OrderDetail({orderId, reservationVersion, onClose}: {orderId: string; reservationVersion: string; onClose: () => void}) {
   const dialog = useRef<HTMLDialogElement>(null), frame = useRef<HTMLIFrameElement>(null);
+  const previousReservation = useRef(reservationVersion);
+  useEffect(() => {
+    if (previousReservation.current === reservationVersion) return;
+    previousReservation.current = reservationVersion;
+    frame.current?.contentWindow?.postMessage({channel, type:'refresh'}, location.origin);
+  }, [reservationVersion]);
   const closeRef = useRef(onClose); closeRef.current = onClose;
   useEffect(() => {
     const owner = auth.currentUser?.uid;
@@ -47,6 +53,6 @@ export default function OrderDetail({orderId, onClose}: {orderId: string; onClos
   }, [orderId]);
   return <dialog className="order-detail-dialog" ref={dialog} aria-labelledby="order-detail-title" onCancel={event => {event.preventDefault(); onClose();}}>
     <header><h2 id="order-detail-title">訂單詳細</h2><button type="button" autoFocus className="btn-secondary" aria-label="關閉訂單詳細" data-syslog="order.detail_close" onClick={onClose}>關閉</button></header>
-    <iframe ref={frame} title="訂單卡片、行程地圖與對話" src="/passenger-order/index.html?v=20261115-system-cancel" />
+    <iframe ref={frame} title="訂單卡片、行程地圖與對話" src="/passenger-order/index.html?v=20261206-pickup-minute" />
   </dialog>;
 }

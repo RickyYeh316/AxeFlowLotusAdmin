@@ -143,6 +143,9 @@ body.line-passenger .required-mark { color: #f87171; font-weight: 700; margin-in
 /* 我的優惠券：固定標題及分類，券清單獨立捲動。 */
 .line-passenger #mainPage > #coupon-panel { padding: 0; overflow: hidden; }
 .line-passenger #coupon-panel:not([hidden]) { display: flex; flex-direction: column; }
+#coupon-clear-title:focus { outline: none; }
+.line-passenger .coupon-dialog-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.line-passenger .coupon-dialog-buttons button { margin: 0; }
 .line-passenger .coupon-header { display: flex; align-items: center; gap: 12px; padding: 12px; flex-shrink: 0; }
 .line-passenger .coupon-header h2 { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; font-size: calc(var(--passenger-font) * 1.25); }
 .line-passenger .coupon-controls { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; padding: 0 16px 12px; flex-shrink: 0; }

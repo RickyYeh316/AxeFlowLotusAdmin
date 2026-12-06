@@ -17,8 +17,8 @@ type Item = {id: string; readableId: string; status: OrderStatus; reservationSta
   startAddress: string; endAddress: string; updatedAtMs: number | null; scheduledTimeMs: number | null; t30Ms: number | null; reason: string};
 type Result = {phase: Phase; nowMs: number; untilMs: number; plannedStartMs: number; plannedEndMs: number;
   total: number; servingCount: number; items: Item[]};
-const time = (ms: number | null) => ms === null ? '時間未提供' : new Intl.DateTimeFormat('sv-SE', {
-  timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+const time = (ms: number | null, includeSeconds = true) => ms === null ? '時間未提供' : new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: includeSeconds ? '2-digit' : undefined, hourCycle: 'h23',
 }).format(new Date(ms)).replaceAll('-', '/');
 function parseTime(value: string) {
   const ms = Date.parse(`${value}:00+08:00`);
@@ -212,7 +212,7 @@ export default function MaintenanceManager() {
             <td><div className="order-cell-stack"><span className={`status-pill order-status order-tone-${orderGroup(item)}`}>{orderStatusText(item)}</span><span className="order-number">{item.readableId ? `#${item.readableId}` : '編號待產生'}</span></div></td>
             <td><div className="order-cell-stack"><div className="order-passenger"><strong>{item.passengerName || '未提供'}</strong><span className="order-passenger-number">{item.passengerNumber || '—'}</span></div><div className="order-driver">{item.carPlate && <span className="order-plate">{item.carPlate}</span>}<span>{item.driverName || '未提供'}</span></div></div></td>
             <td><div className="order-cell-stack"><div className="order-address"><span className="order-location-dot">●</span><span>{item.startAddress || '上車資訊未提供'}</span></div><div className="order-address"><span className="order-location-dot">▼</span><span>{item.endAddress || '未輸入'}</span></div></div></td>
-            <td className="order-recorded-at"><div className="order-cell-stack"><span>{time(item.updatedAtMs)}</span><div className="order-tags"><span data-kind={item.isScheduled ? 'scheduled' : 'instant'}>{item.isScheduled ? '預約' : '即時'}</span></div>{item.isScheduled && <><span>T30：{time(item.t30Ms)}</span><span>上車：{time(item.scheduledTimeMs)}</span></>}</div></td>
+            <td className="order-recorded-at"><div className="order-cell-stack"><span>{time(item.updatedAtMs)}</span><div className="order-tags"><span data-kind={item.isScheduled ? 'scheduled' : 'instant'}>{item.isScheduled ? '預約' : '即時'}</span></div>{item.isScheduled && <><span>T30：{time(item.t30Ms)}</span><span>上車：{time(item.scheduledTimeMs, false)}</span></>}</div></td>
             <td>{item.reason}</td>
           </tr>)}</tbody>
         </table></div>

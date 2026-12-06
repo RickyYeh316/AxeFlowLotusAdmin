@@ -116,6 +116,11 @@ export default function OrderManager() {
       const list: Order[] = [];
       snapshot.forEach((doc) => {
         const data = doc.data();
+        const scheduled = data.status === 'SCHEDULED';
+        const snapshotDriver = data.reservationSnapshot?.driver;
+        const reservationDriver = scheduled && ['CLAIMED', 'CONFIRMED'].includes(data.reservationState)
+          && typeof data.reservationDriverId === 'string' && data.reservationDriverId
+          && snapshotDriver?.id === data.reservationDriverId ? snapshotDriver : null;
         list.push({
           id: doc.id,
           readableId: data.readableId || '',
@@ -124,8 +129,8 @@ export default function OrderManager() {
           passengerName: data.passengerName || '訪客',
           passengerAvatar: data.passengerAvatar || '',
           driverId: data.driverId || '',
-          driverName: data.driverName || '',
-          carPlate: data.carPlate || '',
+          driverName: (scheduled ? reservationDriver?.name : data.driverName) || '',
+          carPlate: (scheduled ? reservationDriver?.carPlate : data.carPlate) || '',
           pickupLocation: data.pickupLocation || { lat: Number.NaN, lng: Number.NaN },
           destination: data.destination,
           couponId: typeof data.couponId === 'string' ? data.couponId : '',
@@ -134,6 +139,7 @@ export default function OrderManager() {
           isElderlyCare: data.isElderlyCare || false,
           isScheduled: data.isScheduled || false,
           scheduledTime: data.scheduledTime,
+          reservationEventId: data.reservationEventId || '',
           reservationState: typeof data.reservationState === 'string' ? data.reservationState : '',
           status: data.status ?? '',
           fare: data.fare,
@@ -342,6 +348,9 @@ export default function OrderManager() {
     return sortable;
   }, [filteredOrders, sortConfig, passengerNumbers]);
 
+  const detailOrder = detailId ? orders.find(order => order.id === detailId) : null;
+  const reservationVersion = detailOrder?.status === 'SCHEDULED'
+    ? JSON.stringify([detailOrder.reservationEventId, detailOrder.reservationState, detailOrder.carPlate, detailOrder.driverName]) : '';
   const totalPages = Math.ceil(sortedOrders.length / itemsPerPage);
   useEffect(() => {
     setCurrentPage(page => Math.min(page, Math.max(1, totalPages)));
@@ -456,7 +465,7 @@ export default function OrderManager() {
                   <td>
                     <div className="order-cell-stack">
                       <div className="order-passenger"><strong>{order.passengerName || '未提供'}</strong><span className="order-passenger-number">{passengerNumbers.get(order.passengerId || order.userId) || '—'}</span></div>
-                      <div className="order-driver">{order.carPlate && <span className="order-plate">{order.carPlate}</span>}<span>{order.driverName || (driverReadFailures.has(order.id) ? '司機資料讀取失敗' : ['PENDING', 'MATCHING', 'SCHEDULED'].includes(String(order.status)) ? '尚未指派' : '未提供')}</span></div>
+                      <div className="order-driver">{order.carPlate && <span className="order-plate">{order.carPlate}</span>}<span>{order.driverName || (driverReadFailures.has(order.id) ? '司機資料讀取失敗' : ['PENDING', 'MATCHING'].includes(String(order.status)) || orderSubcategory(order) === 'SCHEDULED.OPEN' ? '尚未指派' : '未提供')}</span></div>
                     </div>
                   </td>
                   <td>
@@ -492,7 +501,7 @@ export default function OrderManager() {
             onPageChange={setCurrentPage} onPageSizeChange={setItemsPerPage} />}
         </div>
       )}
-        {detailId && <OrderDetail key={detailId} orderId={detailId} onClose={() => setDetailId(null)} />}
+        {detailId && <OrderDetail key={detailId} orderId={detailId} reservationVersion={reservationVersion} onClose={() => setDetailId(null)} />}
     </div>
 
 

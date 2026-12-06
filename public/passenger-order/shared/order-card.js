@@ -5,11 +5,11 @@ window.LotusOrderCard = { create({orderMaps, orderChats, rebook, readOnly = fals
     const result = document.createElement(tag); result.textContent = content;
     if (className) result.className = className; return result;
   }
-  function taiwanTime(value) {
+  function taiwanTime(value, includeSeconds = true) {
     const time = view.millis(value);
     return Number.isFinite(time) && time > 0 ? new Intl.DateTimeFormat('zh-TW', {
       timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit',
-      hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false,
+      hour: '2-digit', minute: '2-digit', second: includeSeconds ? '2-digit' : undefined, hourCycle: 'h23',
     }).format(new Date(time)) : '時間未提供';
   }
   function locationRow(label, address, coordinates, missing) {
@@ -118,14 +118,18 @@ window.LotusOrderCard = { create({orderMaps, orderChats, rebook, readOnly = fals
     facts.append(fact('優惠券', display.couponSnapshot ? `${display.couponSnapshot.name} · ${display.couponSnapshot.amount} 元` : display.couponId ? '舊券資訊未驗證'
       : item.orderStatus === 'SCHEDULED' && display.requestedCouponId ? '已預選優惠券' : '未提供'),
       fact('敬老服務', display.isElderlyCare === true ? '使用政府敬老方案' : display.isElderlyCare === false ? '未提出' : '未提供'));
-    if (display.scheduledTime) facts.append(fact(display.isScheduled ? '預約上車時間' : '原預約時間', taiwanTime(display.scheduledTime)));
+    if (display.scheduledTime) facts.append(fact(display.isScheduled ? '預約上車時間' : '原預約時間', taiwanTime(display.scheduledTime, false)));
     if (item.orderStatus === 'SCHEDULED') facts.append(fact('預約狀態', { OPEN: '等待司機承接', CLAIMED: '司機已承接', CONFIRMED: '司機已確認，等待前一趟行程結束' }[display.reservationState] || '等待確認'));
     section.append(facts);
     if (item.orderStatus === 'SCHEDULED' && display.requestedCouponId) section.append(node('p', '已預選優惠券，尚未保留；司機開始前往上車地點時重新確認。', 'note'));
     if (display.couponUnavailableReason) section.append(node('p', `本趟未使用優惠券：${{ EXPIRED: '原選優惠券已過期或未生效', USED: '原選優惠券已使用', RESERVED: '原選優惠券已由其他訂單保留', UNAVAILABLE: '原選優惠券無法取得' }[display.couponUnavailableReason] || '無法套用'}。`, 'outcome'));
 
     appendOrderNote(section, display.note);
-    if (item.orderStatus !== 'SCHEDULED') section.append(node('p', passengerHints[item.orderStatus] || '請確認訂單最新狀態。', 'outcome'));
+    if (item.orderStatus !== 'SCHEDULED') {
+      const expired = !historical && !readOnly && window.LotusRoleActions?.retryTimePassed(item);
+      const hint = expired ? '原預約時間已過。請先取消這張訂單，如仍需用車，可到「紀錄」點選「再次叫車」。' : passengerHints[item.orderStatus];
+      section.append(node('p', hint || '請確認訂單最新狀態。', 'outcome'));
+    }
 
 
 

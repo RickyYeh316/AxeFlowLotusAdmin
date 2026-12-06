@@ -2,6 +2,7 @@
 (() => {
   const channel='lotus-order-viewer-v3', pending=new Map();let sequence=0, initialized=false, chats=null;
   const send=message=>parent.postMessage({channel,...message},location.origin);
+  let reloadDetail;
   function request(input){return new Promise((resolve,reject)=>{const id=++sequence,timer=setTimeout(()=>{pending.delete(id);reject(Error('讀取逾時，請重試。'));},40000);pending.set(id,{resolve,reject,timer});send({type:'request',id,input});});}
   function revive(value){
     if(Array.isArray(value))return value.map(revive);
@@ -54,10 +55,13 @@
       if(chatOpen){previousFocus=document.activeElement;root.inert=true;page.querySelector('header button')?.focus({preventScroll:true});}
       else{root.inert=false;previousFocus?.focus({preventScroll:true});}
     }).observe(document.body,{childList:true});
+    let loadVersion=0;
     async function load(){
+      const version=++loadVersion;
       root.replaceChildren(Object.assign(document.createElement('p'),{textContent:'載入訂單中…'}));
       try{
         const {card,history}=await request({action:'ORDER_DETAIL'});
+        if(version!==loadVersion)return;
         const historical=card.active===false;
         const article=renderer.card(card,'USER',historical);
         // 紀錄頁沿用再次叫車的顯示條件；管理端永遠停用。
@@ -83,10 +87,12 @@
         root.replaceChildren(article);
         send({type:'loaded'});
       }catch(e){
+        if(version!==loadVersion)return;
         const message=document.createElement('p');message.className='read-error';message.setAttribute('role','alert');message.textContent=e.message;
         const retry=document.createElement('button');retry.type='button';retry.textContent='重新載入';retry.onclick=load;root.replaceChildren(message,retry);
       }
     }
+    reloadDetail=load;
     load();
   }
   window.addEventListener('message',event=>{
@@ -94,6 +100,7 @@
     const data=event.data;
     if(data.type==='response'){
       const task=pending.get(data.id);if(!task)return;pending.delete(data.id);clearTimeout(task.timer);data.error?task.reject(Error(data.error)):task.resolve(data.result);
+    }else if(data.type==='refresh'){reloadDetail?.();
     }else if(data.type==='init'&&!initialized){initialized=true;start(data).catch(()=>{document.getElementById('detail').textContent='介面載入失敗，請關閉後重試。';});}
   });
   document.addEventListener('click',event=>{const target=event.target.closest('[data-syslog]');if(target)send({type:'log',event:'UI_CLICK',details:{control:target.dataset.syslog}});},true);

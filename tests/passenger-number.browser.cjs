@@ -510,6 +510,28 @@ window.fixture={users:numbers.map((number,i)=>({id:'MEMBER-private-'+i,data:{pas
     assert.equal(await run(`document.querySelector('[aria-pressed="true"]').textContent`),'服務中 (5)');
     const ids=()=>run(`[...document.querySelectorAll('tbody tr')].map(r=>r.dataset.logOrder).sort()`);
     assert.deepEqual(await ids(),['state-0','state-1','state-2','state-3','state-4']);
+    // 保持同一個詳情視窗開啟；列表用 Firestore fixture，詳情讀 adminApi fixture。
+    const claimRow = '[data-log-order="state-3"]';
+    const claimPlate = `document.querySelector('${claimRow} .order-plate')?.textContent`;
+    const detailPlate = "document.querySelector('iframe')?.contentDocument?.querySelector('.driver-identity .taxi-plate')?.textContent";
+    await run(`window.claimOrder=fixture.orders.find(o=>o.id==='state-3').data;
+      Object.assign(claimOrder,{reservationDriverId:'first',reservationSnapshot:{driver:{id:'first',name:'司機甲',carPlate:'A-0916'}}});
+      window.reservationDetailDriver={name:'司機甲',carPlate:'A-0916'};reemitOrders()`);
+    await wait(`${claimPlate}==='A-0916'`);
+    await fill('input.search-input','A-0916');await wait("document.querySelectorAll('tbody tr').length===1");
+    await run(`document.querySelector('${claimRow} [data-syslog="order.detail_open"]').click()`);
+    await wait(`${detailPlate}==='A-0916'`);
+    await run("Object.assign(claimOrder,{reservationState:'OPEN',reservationDriverId:''});window.reservationDetailDriver=null;reemitOrders()");
+    await wait("document.querySelector('iframe')?.contentDocument?.querySelector('.order-card h3')?.textContent==='預約待承接' && !document.querySelector('iframe').contentDocument.querySelector('.driver-identity')");
+    await run("Object.assign(claimOrder,{reservationState:'CONFIRMED',reservationDriverId:'second'});reemitOrders()");
+    await fill('input.search-input','');
+    await wait(`document.querySelector('${claimRow} .order-driver')?.textContent==='未提供'`);
+    await run("claimOrder.reservationSnapshot={driver:{id:'second',name:'司機乙',carPlate:'B-1234'}};window.reservationDetailDriver={name:'司機乙',carPlate:'B-1234'};reemitOrders()");
+    await wait(`${claimPlate}==='B-1234' && ${detailPlate}==='B-1234'`);
+    await click('關閉');await wait("!document.querySelector('iframe')");
+    await run("claimOrder.reservationState='CLAIMED';reemitOrders()");
+    await wait("document.querySelectorAll('tbody tr').length===5");
+
     assert.equal(await run(`document.querySelectorAll('[data-syslog="order.system_cancel"]').length`),0);
     assert.equal(await run(`getComputedStyle(document.querySelector('.order-status')).borderColor`),'rgb(102, 178, 146)');
     await run(`document.querySelector('[data-syslog="order.filter.waiting"]').click()`);await wait(`document.querySelectorAll('tbody tr').length===6`);

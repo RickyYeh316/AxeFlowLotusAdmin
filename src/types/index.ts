@@ -125,6 +125,7 @@ export interface Order {
   isScheduled: boolean;
   scheduledTime?: Timestamp;
   reservationState?: string;
+  reservationEventId?: string;
   couponId?: string;
   createdAt: Timestamp;
   updatedAt: Timestamp;
