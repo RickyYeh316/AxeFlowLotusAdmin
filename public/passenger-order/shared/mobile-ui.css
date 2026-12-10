@@ -69,6 +69,25 @@ html.passenger-mobile {
 .line-passenger .picker-editing .picker-bottom { max-height: none; }
 .line-passenger #create-card label:has(#create-elderly) { flex-wrap: nowrap; align-items: flex-start; }
 .line-passenger #create-elderly { flex-shrink: 0; margin-top: .3em; }
+.scheduled-field {
+  position: relative; width: 100%; padding: 9px 36px 9px 12px;
+  border: 1px solid #52637b; border-radius: 6px; background: #182332;
+}
+.scheduled-field::after {
+  content: ''; position: absolute; right: 14px; top: 50%;
+  width: 7px; height: 7px; border: solid currentColor; border-width: 0 2px 2px 0;
+  transform: translateY(-75%) rotate(45deg); pointer-events: none;
+}
+/* 保留原生欄位接收觸控與報讀，表單文字使用固定的 24 小時格式。 */
+.scheduled-field input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+.scheduled-field input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: auto; height: auto; cursor: pointer; }
+.scheduled-field:focus-within { outline: 2px solid #93c5fd; outline-offset: 3px; }
+@media (pointer: fine) {
+  /* 桌面鍵盤逐段編輯時顯示原生編輯欄位與游標。 */
+  .scheduled-field input:focus-visible { opacity: 1; }
+  .scheduled-field:has(input:focus-visible)::after { visibility: hidden; }
+  .scheduled-field input:focus-visible::-webkit-calendar-picker-indicator { position: static; width: 1em; height: 1em; }
+}
 @media (max-width: 360px) {
   .line-passenger .facts { grid-template-columns: minmax(0, 1fr); }
 }
