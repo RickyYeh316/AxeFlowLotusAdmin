@@ -20,6 +20,8 @@ const fixture = `
 window.calls=[];window.failAfterWrite=false;window.rejectSave=false;window.polygons=[];window.cameras=[];
 const region=[{lat:23.99,lng:121.60},{lat:24,lng:121.60},{lat:24,lng:121.61},{lat:23.99,lng:121.61}];
 window.result=JSON.parse(sessionStorage.getItem('queue-result')||'null')||{areas:[{areaId:'A4',name:'排班熱區A4',sort:40,enabled:true,revision:'r4',polygon:region,pickupPolygon:region.map(p=>({lat:p.lat+.001,lng:p.lng+.001})),members:[{driverId:'driver',entryId:'entry',tripStatus:'IN_QUEUE',orderId:null,rank:1,name:'測試司機',carPlate:'ABC-1234',rb:2,joinedAt:1794870000000}],holds:[{driverId:'hold',entryId:'held',tripStatus:'EN_ROUTE',orderId:'service',rank:null,name:'承接司機',carPlate:'XYZ-4567',rb:1,joinedAt:null}]},{areaId:'A5',name:'排班熱區A5',sort:50,enabled:false,revision:'r5',polygon:region,pickupPolygon:region,members:[],holds:[]}]};
+const a4 = result.areas.find(a=>a.areaId==='A4');
+a4.pickupPolygons=[{points:a4.pickupPolygon},{points:region.map(p=>({...p,lng:p.lng+.06}))}];
 window.receipts=new Map(JSON.parse(sessionStorage.getItem('queue-receipts')||'[]'));
 class MapFixture {constructor(el,o){this.el=el;el.style.background='#eee';el.dataset.theme=JSON.stringify(o.styles);}moveCamera(c){cameras.push(c)}}
 class PolygonFixture {constructor(o){polygons.push(o);const el=document.createElement('div');el.style.cssText='position:absolute;inset:'+(o.zIndex===1?'25%':'40%')+';border:2px solid '+o.strokeColor+';background:'+o.fillColor+'33';o.map.el.append(el);this.el=el;}setMap(){this.el.remove()}}
@@ -82,7 +84,15 @@ window.fetch=async(url,options)=>{
     await send('Page.navigate',{url:`http://127.0.0.1:${server.address().port}`});
 
     await wait(`document.querySelectorAll('.queue-area').length===2`);
-    await wait(`polygons.length>=4 && cameras.length>=2`);
+    await wait(`polygons.length>=5 && cameras.length>=2`);
+    const checkMap=async(selector,expected)=>{
+      const layers=await run(`polygons.filter(o=>o.map.el.isConnected && o.map.el.closest('${selector}')).map(o=>[o.strokeColor,o.paths[0].lng])`);
+      assert.deepEqual(layers,expected);
+    };
+    const multi=[['#1976d2',121.60],['#e87916',121.60+.001],['#e87916',121.60+.06]];
+    await checkMap('[data-order-map="A4"]',multi);
+    await checkMap('[data-order-map="A5"]',[['#1976d2',121.60],['#e87916',121.60]]);
+    assert.ok(await run('cameras.some(c=>c.center.lng>121.63)'));
     assert.equal(await run(`document.querySelectorAll('.queue-area')[0].textContent.includes('保號 2 次')`),true);
     assert.equal(await run(`document.querySelector('.queue-holds').textContent.includes('領號時間：—')`),true);
     for(const width of [1440,390]) {
@@ -100,6 +110,8 @@ window.fetch=async(url,options)=>{
       await send('Emulation.setDeviceMetricsOverride',{width,height:1100,deviceScaleFactor:1,mobile:false});
       await run(`document.querySelector('.order-map-preview').click()`);await wait(`document.querySelector('.queue-map-dialog[open] h2')?.textContent==='排班熱區A4'`);
       await centered('.queue-map-dialog[open]');
+      await wait(`polygons.some(o=>o.map.el.isConnected && o.map.el.closest('.queue-map-dialog[open]'))`);
+      await checkMap('.queue-map-dialog[open]',multi);
       assert.equal(await run(`document.querySelector('.queue-map-dialog[open] .order-map-status').textContent`),'藍色：司機排班區　橘色：乘客上車區');
       const mapShot=await send('Page.captureScreenshot',{format:'png'});fs.writeFileSync(path.join(temp,'queue-map-'+width+'.png'),Buffer.from(mapShot.data,'base64'));
       await click('全貌');await click('返回');

@@ -96,7 +96,9 @@ window.LotusOrderMap = (() => {
       }
       function draw() {
         if (areaMode) {
-          const polygons = [entry.data.polygon || [], entry.data.pickupPolygon || []];
+          const { polygon, pickupPolygons, pickupPolygon } = entry.data;
+          const pickups = pickupPolygons ? pickupPolygons.map(part => part.points) : [pickupPolygon];
+          const polygons = [polygon, ...pickups];
           points = polygons.flat().filter(valid);
           const next = JSON.stringify(polygons);
           if (signature !== next) {

@@ -10,7 +10,8 @@ import {useCommonToast} from './CommonToast';
 import QueueAreaMap from './QueueAreaMap';
 
 export type QueueRow = {driverId:string; entryId:string; tripStatus:string; orderId:string|null; rank:number|null; name:string; carPlate:string; rb:number; joinedAt:number|null};
-export type QueueArea = {areaId:string; name:string; sort:number; enabled:boolean; revision:string; polygon:{lat:number;lng:number}[]; pickupPolygon:{lat:number;lng:number}[]; members:QueueRow[]; holds:QueueRow[]};
+type Polygon = {lat:number;lng:number}[];
+export type QueueArea = {areaId:string; name:string; sort:number; enabled:boolean; revision:string; polygon:Polygon; pickupPolygon:Polygon; pickupPolygons?:{points:Polygon}[]; members:QueueRow[]; holds:QueueRow[]};
 type Request = Record<string, unknown> & {action:string; operationId:string};
 type Edit = {kind:'name'|'enabled'|'remove'; area:QueueArea; row?:QueueRow};
 const journalKey = (uid:string) => `lotus-queue-management:${uid}`;

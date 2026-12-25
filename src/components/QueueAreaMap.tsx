@@ -15,7 +15,7 @@ function load() {
   if(!library)library=(async()=>{
     window.LotusMapsConfig={key:process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY||'',v:'weekly',language:'zh-TW',region:'TW'};
     if(!window.google?.maps?.importLibrary)await loadScript('/passenger-order/shared/google-maps.js?v=queue-20261117');
-    if(!window.LotusOrderMap)await loadScript('/passenger-order/shared/order-map.js?v=queue-20261117');
+    if(!window.LotusOrderMap)await loadScript('/passenger-order/shared/order-map.js?v=queue-20261225');
     window.LotusClientLog={record:recordSystemLog};
   })().catch(e=>{library=undefined;throw e;});
   return library;
